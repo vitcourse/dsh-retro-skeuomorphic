@@ -1,6 +1,26 @@
 # DSH Retro Skeuomorphic
 
-A **retro skeuomorphic theme** for the DeepSeek Harness Web GUI. Five highlights:
+**English** · [简体中文](./README.zh.md)
+
+A **retro skeuomorphic theme** for the DeepSeek Harness Web GUI: a floating
+navigation rail that stays mounted when the sidebar collapses, a green radial
+Start page on the right, and a graph-paper lattice across the conversation and
+file panes.
+
+![Dark · conversation](./docs/screenshots/01-dark-conversation.png)
+
+> Dark · Sage green: a live conversation with the lattice, the floating rail and
+> squared-off corners
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Dark · Start panel](./docs/screenshots/02-dark-start-panel.png) | ![Light · Home](./docs/screenshots/03-light-home.png) |
+| Dark · right Start page: green radial wash, dot grid, four cards | Light · home screen: pale violet wash and dot grid |
+
+The three captures show a **dark conversation**, the **dark right Start panel**
+and the **light home screen**. The Windows taskbar has been cropped out.
 
 1. **Floating sidebar** — navigation becomes a 44px-wide, vertically centred glass
    capsule that stays mounted when the workspace column collapses.
@@ -116,6 +136,21 @@ General → Appearance. The same tool row switches Light/Dark at any time.
   not the grid.
 - Both panes anchor the lattice to their bottom edge, so the lines stay in phase
   where the conversation column meets the right panel.
+- The lattice covers four surfaces: **the live conversation, local workspace
+  files, SSH workspace files, and the right-side terminal tab**. In an SSH
+  session `dsh-remote` replaces the host's file page with its own tree, so the
+  lattice there is painted on the host's tab body instead. The terminal's xterm
+  paints its own backdrop, so the lattice is layered over it as a
+  background-image, leaving the colour — and the host's cursor contrast maths —
+  untouched.
+- Pointer-light performance: coordinates are registered **non-inheriting** custom
+  properties so a move does not restyle the whole transcript; geometry is read
+  only on entering an element, scrolling or resizing, so a pointer move no longer
+  forces a synchronous layout; writes are coalesced to one per animation frame.
+  A **"Main canvas glow" switch** in the sidebar settings row turns the
+  conversation pointer highlight off at any time. The terminal tab gets the
+  lattice but deliberately no pointer glow: it would sit under a full-screen
+  emulator that repaints on every byte of output.
 - Right-panel Start page: the same dot scale over a centred radial gradient,
   with a vertical mask that keeps the dots fully visible through the middle and
   fades them to zero at the top and bottom. Those dots also brighten around the
@@ -143,5 +178,6 @@ component.
 - `cordis.patch.yml` — inserts the `retro-skeuomorphic` row.
 - `index.js` — empty Host half.
 - `locale/*.json` — Plugin Manager title and description.
+- `docs/screenshots/` — the three effect images used above.
 
 This is an original community-style theme.
