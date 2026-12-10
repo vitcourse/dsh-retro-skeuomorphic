@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
     const SCOPE_STORAGE_KEY = 'dsh-retro-skeuomorphic.workspace-scope'
     const ACCENT_STORAGE_KEY = 'dsh-retro-skeuomorphic.accent'
     const SCHEME_STORAGE_KEY = 'dsh-retro-skeuomorphic.scheme'
+    const GRID_LIGHT_STORAGE_KEY = 'dsh-retro-skeuomorphic.grid-light'
 
     const LOCALE_ZH = {
       'scope.label': '工作区范围',
@@ -39,6 +40,9 @@ window.__ModuleLoader__.load({
       'scheme.toLight': '切换到浅色',
       'scheme.toMist': '切换到灰色',
       'scheme.toDark': '切换到深色',
+      'light.label': '主界面光斑',
+      'light.on': '主界面光斑已开启，点击关闭',
+      'light.off': '主界面光斑已关闭，点击开启',
     }
     const LOCALE_EN = {
       'scope.label': 'Workspace scope',
@@ -57,6 +61,9 @@ window.__ModuleLoader__.load({
       'scheme.toLight': 'Switch to Light',
       'scheme.toMist': 'Switch to Grey',
       'scheme.toDark': 'Switch to Dark',
+      'light.label': 'Main canvas glow',
+      'light.on': 'Main canvas glow is on, click to turn it off',
+      'light.off': 'Main canvas glow is off, click to turn it on',
     }
     const EMPTY_WORKSPACES = []
 
@@ -82,6 +89,36 @@ window.__ModuleLoader__.load({
           if (next === scope) return
           scope = next
           try { window.localStorage.setItem(SCOPE_STORAGE_KEY, scope) } catch { /* ignore */ }
+          for (const listener of [...listeners]) listener()
+        },
+      }
+    }
+
+    /**
+     * Persisted switch for the conversation canvas's pointer glow.
+     *
+     * The glow shares a compositor layer with the transcript, so every pointer
+     * move re-rasterises the visible text; no amount of event thinning removes
+     * that. Turning it off is therefore a real setting, not a debug flag: it
+     * drops the six-layer hover background entirely.
+     */
+    function createGridLightStore() {
+      let enabled = true
+      try {
+        const saved = window.localStorage.getItem(GRID_LIGHT_STORAGE_KEY)
+        if (saved === 'off') enabled = false
+      } catch { /* private mode / storage disabled */ }
+      const listeners = new Set()
+      return {
+        getSnapshot: () => enabled,
+        subscribe: (listener) => {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+        set: (next) => {
+          if (next === enabled) return
+          enabled = next
+          try { window.localStorage.setItem(GRID_LIGHT_STORAGE_KEY, enabled ? 'on' : 'off') } catch { /* ignore */ }
           for (const listener of [...listeners]) listener()
         },
       }
@@ -342,6 +379,29 @@ window.__ModuleLoader__.load({
       }, React.createElement(Glyph))
     }
 
+    /** A dot inside a soft ring: the glow itself, dimmed when switched off. */
+    function LightGlyph() {
+      return React.createElement('svg', {
+        viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round',
+        'aria-hidden': true,
+      },
+      React.createElement('circle', { cx: 8, cy: 8, r: 2.4, fill: 'currentColor', stroke: 'none' }),
+      React.createElement('circle', { cx: 8, cy: 8, r: 5.6 }))
+    }
+
+    function LightButton({ enabled, label, onClick }) {
+      return React.createElement('button', {
+        type: 'button',
+        className: 'qsc-accent-button qsc-light-button',
+        'data-light': enabled ? 'on' : 'off',
+        'aria-pressed': String(enabled),
+        title: label,
+        'aria-label': label,
+        onClick,
+      }, React.createElement(LightGlyph))
+    }
+
     /** A cog: a thick hub ring with eight short radial teeth. */
     function SettingsGlyph() {
       const teeth = []
@@ -387,10 +447,11 @@ window.__ModuleLoader__.load({
      * button and appends the scope row under it. Hidden in the 56px rail,
      * where the host stacks this slot's controls vertically.
      */
-    function WorkspaceScopeRow({ wide, children, useScope, useWorkspaceList, setScope, useAccent, setAccent, useScheme, toggleScheme, t }) {
+    function WorkspaceScopeRow({ wide, children, useScope, useWorkspaceList, setScope, useAccent, setAccent, useScheme, toggleScheme, useGridLight, setGridLight, t }) {
       const scope = useScope(value => value)
       const accent = useAccent(value => value)
       const scheme = useScheme(value => value)
+      const gridLight = useGridLight(value => value)
       const items = useWorkspaceList(snapshot => snapshot?.items ?? EMPTY_WORKSPACES)
       if (!wide) return children
       const localCount = items.filter(item => !isRemoteWorkspace(item)).length
@@ -429,6 +490,11 @@ window.__ModuleLoader__.load({
             scheme,
             label: t(scheme === 'dark' ? 'scheme.toLight' : scheme === 'light' ? 'scheme.toMist' : 'scheme.toDark'),
             onClick: toggleScheme,
+          }),
+          React.createElement(LightButton, {
+            enabled: gridLight,
+            label: t(gridLight ? 'light.on' : 'light.off'),
+            onClick: () => { setGridLight(!gridLight) },
           }))))
     }
 
@@ -1458,6 +1524,23 @@ body [data-message-bubble] {
 
 .qsc-scheme-button svg { display: block; }
 
+/* The glow switch reads as the glow itself: lit in the accent while on, the
+   ring dropped to the faintest ink while off so the state is legible without
+   relying on colour alone. */
+.qsc-light-button {
+  color: var(--qsc-accent, #6fbd86);
+}
+
+.qsc-light-button[data-light='off'] {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.qsc-light-button[data-light='off'] circle:first-child {
+  opacity: 0.25;
+}
+
+.qsc-light-button svg { display: block; }
+
 .qsc-accent-swatch {
   width: 12px;
   height: 12px;
@@ -2022,6 +2105,7 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
 
     const scopeStore = createScopeStore()
     const accentStore = createAccentStore()
+    const gridLightStore = createGridLightStore()
 
     return {
       inject: ['theme', 'slots', 'workspaces', 'sessions', 'locale', 'shortcuts'],
@@ -2109,16 +2193,26 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             next.card.style.setProperty('--qsc-guide-x', `${next.x}px`)
             next.card.style.setProperty('--qsc-guide-y', `${next.y}px`)
           }
+          let activeCard
+          let activeRect
+          let lastTarget
           const updatePointer = (event) => {
             if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
             const target = event.target
             if (!(target instanceof Element)) return
-            const guide = target.closest('[data-sidebar-right-guide]')
-            if (!guide) return
-            const card = target.closest(cardSelector)
-            if (!card || !guide.contains(card)) return
-            const rect = card.getBoundingClientRect()
-            pending = { card, x: event.clientX - rect.left, y: event.clientY - rect.top }
+            // Moving inside one card resolves the same card every time, so the
+            // ancestor walks and the layout read are only worth doing when the
+            // pointer crosses into a different element.
+            if (target !== lastTarget || !activeCard?.isConnected) {
+              const guide = target.closest('[data-sidebar-right-guide]')
+              if (!guide) return
+              const card = target.closest(cardSelector)
+              if (!card || !guide.contains(card)) return
+              activeCard = card
+              activeRect = card.getBoundingClientRect()
+              lastTarget = target
+            }
+            pending = { card: activeCard, x: event.clientX - activeRect.left, y: event.clientY - activeRect.top }
             if (!frame) frame = requestAnimationFrame(flush)
           }
           document.addEventListener('pointerover', updatePointer, { passive: true })
@@ -2195,26 +2289,27 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
         // Exactly one element may hold a hover flag at a time, so every switch
         // clears the previous holder before claiming the next.
         //
-        // The coordinate properties are registered as NON-INHERITING in the
-        // stylesheet. That registration is what keeps this smooth: an ordinary
-        // custom property inherits, so moving it on the conversation container
-        // restyled the entire transcript — every message, code block and tool
-        // card — on each pointermove, which is why this grid felt laggy while
-        // the Start page, whose subtree is four cards, stayed fluid. With
-        // `inherits: false` only the element that carries the gradient work is
-        // invalidated. Writes are additionally coalesced to one per frame,
-        // because pointermove fires faster than the compositor paints.
+        // Two things keep this cheap. The coordinates are non-inheriting
+        // registered properties, so a move invalidates style for the element
+        // that paints them and nothing below it. And geometry is measured on
+        // claim, scroll, resize and size change rather than per event:
+        // getBoundingClientRect forces a synchronous layout, and a streaming
+        // conversation dirties layout constantly, so reading it on every
+        // pointermove was forcing a full relayout several times per frame.
         ctx.effect(() => {
           const canvasSelector = "[data-conversation-content][data-content-phase='active'], [data-files-page]"
           const dotSelector = '[data-sidebar-right-guide]'
           let activeCanvas
           let activeDots
+          let canvasRect
+          let dotsRect
           const clearCanvas = () => {
             if (!activeCanvas) return
             activeCanvas.removeAttribute('data-qsc-grid-hover')
             activeCanvas.style.removeProperty('--qsc-grid-x')
             activeCanvas.style.removeProperty('--qsc-grid-y')
             activeCanvas = undefined
+            canvasRect = undefined
           }
           const clearDots = () => {
             if (!activeDots) return
@@ -2222,10 +2317,15 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             activeDots.style.removeProperty('--qsc-dot-x')
             activeDots.style.removeProperty('--qsc-dot-y')
             activeDots = undefined
+            dotsRect = undefined
           }
           const clear = () => {
             clearCanvas()
             clearDots()
+          }
+          const measure = () => {
+            if (activeCanvas) canvasRect = activeCanvas.getBoundingClientRect()
+            if (activeDots) dotsRect = activeDots.getBoundingClientRect()
           }
 
           // One write per frame; only the last position of a burst matters.
@@ -2235,13 +2335,9 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             frame = 0
             const next = pending
             pending = undefined
-            if (!next) return
-            next.target.style.setProperty('--qsc-grid-x', `${next.x}px`)
-            next.target.style.setProperty('--qsc-grid-y', `${next.y}px`)
-          }
-          const schedule = (target, x, y) => {
-            pending = { target, x, y }
-            if (!frame) frame = requestAnimationFrame(flush)
+            if (!next || !activeCanvas) return
+            activeCanvas.style.setProperty('--qsc-grid-x', `${next.x}px`)
+            activeCanvas.style.setProperty('--qsc-grid-y', `${next.y}px`)
           }
 
           const updatePointer = (event) => {
@@ -2258,14 +2354,18 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
                 clearDots()
                 activeDots = dots
                 activeDots.setAttribute('data-qsc-dot-hover', 'true')
-              }
-              const rect = dots.getBoundingClientRect()
-              activeDots.style.setProperty('--qsc-dot-x', `${event.clientX - rect.left}px`)
-              activeDots.style.setProperty('--qsc-dot-y', `${event.clientY - rect.top}px`)
+                dotsRect = dots.getBoundingClientRect()
+              } else if (!dotsRect) dotsRect = dots.getBoundingClientRect()
+              activeDots.style.setProperty('--qsc-dot-x', `${event.clientX - dotsRect.left}px`)
+              activeDots.style.setProperty('--qsc-dot-y', `${event.clientY - dotsRect.top}px`)
               return
             }
 
             if (!canvas) { clear(); return }
+            // The glow is optional: with it off the canvas never takes the hover
+            // attribute, so the six-layer hover background is never applied and
+            // the transcript layer is never re-rasterised by a pointer move.
+            if (!gridLightStore.getSnapshot()) { clear(); return }
             clearDots()
             if (canvas !== activeCanvas) {
               // Clear the previous canvas before claiming this one: moving
@@ -2274,19 +2374,30 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
               clearCanvas()
               activeCanvas = canvas
               activeCanvas.setAttribute('data-qsc-grid-hover', 'true')
-            }
-            const rect = canvas.getBoundingClientRect()
-            schedule(activeCanvas, event.clientX - rect.left, event.clientY - rect.top)
+              canvasRect = canvas.getBoundingClientRect()
+            } else if (!canvasRect) canvasRect = canvas.getBoundingClientRect()
+            pending = { x: event.clientX - canvasRect.left, y: event.clientY - canvasRect.top }
+            if (!frame) frame = requestAnimationFrame(flush)
           }
           document.addEventListener('pointerover', updatePointer, { passive: true })
           document.addEventListener('pointermove', updatePointer, { passive: true })
           document.documentElement.addEventListener('pointerleave', clear)
           window.addEventListener('blur', clear)
+          window.addEventListener('scroll', measure, { capture: true, passive: true })
+          window.addEventListener('resize', measure, { passive: true })
+          // Turning the glow off while the pointer rests over the canvas must
+          // take the highlight away immediately, not on the next move.
+          const disposeLight = gridLightStore.subscribe(() => {
+            if (!gridLightStore.getSnapshot()) clearCanvas()
+          })
           return () => {
             document.removeEventListener('pointerover', updatePointer)
             document.removeEventListener('pointermove', updatePointer)
             document.documentElement.removeEventListener('pointerleave', clear)
             window.removeEventListener('blur', clear)
+            window.removeEventListener('scroll', measure, true)
+            window.removeEventListener('resize', measure)
+            disposeLight()
             if (frame) cancelAnimationFrame(frame)
             pending = undefined
             clear()
@@ -2333,10 +2444,11 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
           order: 100,
           locale: LOCALE_NS,
           inject: () => ({
-            hooks: { scope: scopeStore, workspaceList: workspaces.list, accent: accentStore, scheme: schemeStore },
+            hooks: { scope: scopeStore, workspaceList: workspaces.list, accent: accentStore, scheme: schemeStore, gridLight: gridLightStore },
             setScope: scopeStore.set,
             setAccent: accentStore.set,
             toggleScheme: schemeStore.toggle,
+            setGridLight: gridLightStore.set,
           }),
         }, WorkspaceScopeRow))
 
