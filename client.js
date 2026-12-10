@@ -1071,6 +1071,85 @@ body [data-sidebar-right-guide] > * {
    rather than being replaced by a glow. */
 body [data-conversation-content][data-content-phase='active'],
 body [data-files-page] {
+  position: relative;
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
+      transparent 16%, transparent 84%,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
+  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
+  background-repeat: no-repeat, repeat, repeat;
+  /* Anchored to the bottom edge of the pane, which both panes share: the two
+     lattices stay in phase where they meet, so the conversation column and the
+     files pane read as one continuous sheet instead of two separate grids. */
+  background-position: 0 100%, 0 100%, 0 100%;
+}
+
+/* The pointer highlight lives on the canvas element, but its coordinates are
+   registered as NON-INHERITING. That registration is the whole performance fix:
+   an ordinary custom property inherits, so writing it on the conversation
+   container invalidated style for every descendant — the entire transcript, with
+   its code blocks and tool cards — on each pointermove. The Start page felt
+   fluid only because its subtree is four cards. With inherits set to false, the
+   invalidation stops at the element that actually paints the gradient. */
+@property --qsc-grid-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --qsc-grid-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 40%;
+}
+
+/* The same registration for every other pointer-driven coordinate. The guide
+   holds four cards and the rail holds several buttons, so an inheriting property
+   there also restyles a subtree on every move; none of these values is meant to
+   travel to descendants, so declaring them non-inheriting is both correct and
+   measurably cheaper. */
+@property --qsc-dot-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --qsc-dot-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --qsc-guide-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --qsc-guide-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --qsc-rail-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+@property --qsc-rail-y {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 50%;
+}
+
+body [data-conversation-content][data-content-phase='active'],
+body [data-files-page] {
+  position: relative;
   background-image:
     linear-gradient(180deg,
       color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
@@ -2018,6 +2097,18 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
         // immediately. The custom properties are purely presentational.
         ctx.effect(() => {
           const cardSelector = "[data-sidebar-right-guide-entry], button[class*='_entry']"
+          // Same reasoning as the grid: pointermove outruns the compositor, so
+          // only the last position of a burst is written, once per frame.
+          let pending
+          let frame = 0
+          const flush = () => {
+            frame = 0
+            const next = pending
+            pending = undefined
+            if (!next) return
+            next.card.style.setProperty('--qsc-guide-x', `${next.x}px`)
+            next.card.style.setProperty('--qsc-guide-y', `${next.y}px`)
+          }
           const updatePointer = (event) => {
             if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
             const target = event.target
@@ -2027,14 +2118,16 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             const card = target.closest(cardSelector)
             if (!card || !guide.contains(card)) return
             const rect = card.getBoundingClientRect()
-            card.style.setProperty('--qsc-guide-x', `${event.clientX - rect.left}px`)
-            card.style.setProperty('--qsc-guide-y', `${event.clientY - rect.top}px`)
+            pending = { card, x: event.clientX - rect.left, y: event.clientY - rect.top }
+            if (!frame) frame = requestAnimationFrame(flush)
           }
           document.addEventListener('pointerover', updatePointer, { passive: true })
           document.addEventListener('pointermove', updatePointer, { passive: true })
           return () => {
             document.removeEventListener('pointerover', updatePointer)
             document.removeEventListener('pointermove', updatePointer)
+            if (frame) cancelAnimationFrame(frame)
+            pending = undefined
             for (const card of document.querySelectorAll(`[data-sidebar-right-guide] :is(${cardSelector})`)) {
               card.style.removeProperty('--qsc-guide-x')
               card.style.removeProperty('--qsc-guide-y')
@@ -2101,6 +2194,16 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
         // The right pane's Start page runs the same idea over its dot grid.
         // Exactly one element may hold a hover flag at a time, so every switch
         // clears the previous holder before claiming the next.
+        //
+        // The coordinate properties are registered as NON-INHERITING in the
+        // stylesheet. That registration is what keeps this smooth: an ordinary
+        // custom property inherits, so moving it on the conversation container
+        // restyled the entire transcript — every message, code block and tool
+        // card — on each pointermove, which is why this grid felt laggy while
+        // the Start page, whose subtree is four cards, stayed fluid. With
+        // `inherits: false` only the element that carries the gradient work is
+        // invalidated. Writes are additionally coalesced to one per frame,
+        // because pointermove fires faster than the compositor paints.
         ctx.effect(() => {
           const canvasSelector = "[data-conversation-content][data-content-phase='active'], [data-files-page]"
           const dotSelector = '[data-sidebar-right-guide]'
@@ -2124,25 +2227,39 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             clearCanvas()
             clearDots()
           }
+
+          // One write per frame; only the last position of a burst matters.
+          let pending
+          let frame = 0
+          const flush = () => {
+            frame = 0
+            const next = pending
+            pending = undefined
+            if (!next) return
+            next.target.style.setProperty('--qsc-grid-x', `${next.x}px`)
+            next.target.style.setProperty('--qsc-grid-y', `${next.y}px`)
+          }
+          const schedule = (target, x, y) => {
+            pending = { target, x, y }
+            if (!frame) frame = requestAnimationFrame(flush)
+          }
+
           const updatePointer = (event) => {
             if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
             const target = event.target
             if (!(target instanceof Element)) { clear(); return }
 
-            // One rect read per move, and only while the pointer is inside a
-            // canvas; the rect is not cached because the column can resize,
-            // collapse or scroll under a stationary pointer.
             const dots = target.closest(dotSelector)
             const canvas = dots ? null : target.closest(canvasSelector)
 
             if (dots) {
               clearCanvas()
-              const rect = dots.getBoundingClientRect()
               if (dots !== activeDots) {
                 clearDots()
                 activeDots = dots
                 activeDots.setAttribute('data-qsc-dot-hover', 'true')
               }
+              const rect = dots.getBoundingClientRect()
               activeDots.style.setProperty('--qsc-dot-x', `${event.clientX - rect.left}px`)
               activeDots.style.setProperty('--qsc-dot-y', `${event.clientY - rect.top}px`)
               return
@@ -2150,7 +2267,6 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
 
             if (!canvas) { clear(); return }
             clearDots()
-            const rect = canvas.getBoundingClientRect()
             if (canvas !== activeCanvas) {
               // Clear the previous canvas before claiming this one: moving
               // straight from the conversation to the files pane must not leave
@@ -2159,8 +2275,8 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
               activeCanvas = canvas
               activeCanvas.setAttribute('data-qsc-grid-hover', 'true')
             }
-            activeCanvas.style.setProperty('--qsc-grid-x', `${event.clientX - rect.left}px`)
-            activeCanvas.style.setProperty('--qsc-grid-y', `${event.clientY - rect.top}px`)
+            const rect = canvas.getBoundingClientRect()
+            schedule(activeCanvas, event.clientX - rect.left, event.clientY - rect.top)
           }
           document.addEventListener('pointerover', updatePointer, { passive: true })
           document.addEventListener('pointermove', updatePointer, { passive: true })
@@ -2171,6 +2287,8 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             document.removeEventListener('pointermove', updatePointer)
             document.documentElement.removeEventListener('pointerleave', clear)
             window.removeEventListener('blur', clear)
+            if (frame) cancelAnimationFrame(frame)
+            pending = undefined
             clear()
           }
         }, 'retro skeuomorphic: grid pointer light')
