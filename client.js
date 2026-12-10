@@ -1296,6 +1296,102 @@ body [data-files-page]:not(:has([data-document-preview])) [data-files-navigator]
   background-color: transparent;
 }
 
+/* The SSH workspace files pane.
+   In a remote session the dsh-remote plugin registers its own tree under the
+   files tab kind, so the host's FilesBody — the only thing that carries
+   data-files-page — never renders, and the rule above matched nothing. The
+   remote tree's own root is transparent and carries no stable hook, so the
+   lattice goes on the host's tab body, which is the one box that always wraps
+   it. The :has() keeps this off every other tab, including the tab title,
+   which carries the same data attribute on a span.
+
+   No position here on purpose. The tab body is not a containing block today,
+   and promoting it would re-anchor any absolutely positioned child the remote
+   tree or the docking kit places inside it; a background needs none. */
+body [data-sidebar-right-tab]:has([data-rw-explorer-toolbar]) {
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
+      transparent 16%, transparent 84%,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
+  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
+  background-repeat: no-repeat, repeat, repeat;
+  background-position: 0 100%, 0 100%, 0 100%;
+}
+
+body [data-sidebar-right-tab]:has([data-rw-explorer-toolbar])[data-qsc-grid-hover='true'] {
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
+      transparent 16%, transparent 84%,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    radial-gradient(circle 150px at var(--qsc-grid-x, 50%) var(--qsc-grid-y, 40%),
+      transparent 0%, transparent 26%,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 55%, transparent) 52%,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 88%, transparent) 74%,
+      var(--dsw-alias-bg-base) 92%),
+    linear-gradient(to right, var(--qsc-grid-lit) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to bottom, var(--qsc-grid-lit) 0 1px, transparent 1px 14.4px);
+  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px, 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
+  background-repeat: no-repeat, repeat, repeat, no-repeat, repeat, repeat;
+}
+
+/* The terminal tab.
+   The host's screen box fills itself with an opaque bg-base, so a lattice on
+   the tab body is hidden behind it and only shows in the states that render no
+   screen at all — loading, and the "terminal is missing" card. That rule is the
+   one above this comment.
+
+   Once the emulator is mounted, its background layer is the viewport — xterm
+   gives it a full-bleed inset over the whole root and its own base CSS fills
+   it, and the host recolours it with bg-base. The scroll container is the other
+   box xterm fills from the theme background it reads off the screen box. The
+   lattice is painted on both as a background-image, over each box's own colour:
+   whichever one ends up on top, its lattice is visible, and the rows — DOM
+   spans whose default-background cells paint no fill — let it show through.
+
+   Nothing here makes any box transparent, and no colour is overridden. The
+   host's cursor observer reads the scroll container's computed background as
+   the surface behind a translucent cell and picks the cursor ink from its
+   contrast; clearing that colour would make it compute against black and flip
+   the cursor in light mode. The longhand background-image also outranks the
+   host's background shorthand, so the colour stays and only the paint is
+   added.
+
+   No pointer layer: this lattice rests under a full-screen emulator that
+   repaints on every byte of output, and a per-move repaint on top of that costs
+   far more than the glow is worth. */
+body [data-sidebar-right-tab]:has([data-sidebar-terminal]) {
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
+      transparent 16%, transparent 84%,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
+  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
+  background-repeat: no-repeat, repeat, repeat;
+  background-position: 0 100%, 0 100%, 0 100%;
+}
+
+body [data-sidebar-right-tab]:has([data-sidebar-terminal]) .xterm-viewport,
+body [data-sidebar-right-tab]:has([data-sidebar-terminal]) .xterm-scrollable-element {
+  background-image:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
+      transparent 16%, transparent 84%,
+      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
+  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
+  background-repeat: no-repeat, repeat, repeat;
+  background-position: 0 0, 0 0, 0 0;
+}
+
 body ::selection { background: var(--qsc-selection); }
 
 body [data-message-bubble] {
@@ -2297,7 +2393,7 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
         // conversation dirties layout constantly, so reading it on every
         // pointermove was forcing a full relayout several times per frame.
         ctx.effect(() => {
-          const canvasSelector = "[data-conversation-content][data-content-phase='active'], [data-files-page]"
+          const canvasSelector = "[data-conversation-content][data-content-phase='active'], [data-files-page], [data-sidebar-right-tab]:has([data-rw-explorer-toolbar])"
           const dotSelector = '[data-sidebar-right-guide]'
           let activeCanvas
           let activeDots
