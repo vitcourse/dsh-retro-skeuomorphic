@@ -368,7 +368,7 @@ window.__ModuleLoader__.load({
     }
 
     function SchemeButton({ scheme, label, onClick }) {
-      const Glyph = scheme === 'dark' ? SunGlyph : scheme === 'mist' ? CloudGlyph : MoonGlyph
+      const Glyph = scheme === 'dark' ? MoonGlyph : scheme === 'mist' ? CloudGlyph : SunGlyph
       return React.createElement('button', {
         type: 'button',
         className: 'qsc-accent-button qsc-scheme-button',
@@ -498,58 +498,44 @@ window.__ModuleLoader__.load({
           }))))
     }
 
-    /** The "mist" appearance: the light scheme with its white ramp replaced by a
-     * dimmer, faintly cool grey.
-     *
-     * Only the host's STATIC neutral scale is redefined, so every alias token
-     * built on it — including the ones this theme never lists — follows
-     * automatically, and the sage / violet accents keep their own values.
-     *
-     * The ramp is remapped through a gamma curve, not a flat scale: light stops
-     * are pulled down hard (white -> #d7d7d7, so the shell reads clearly grey
-     * rather than off-white) while dark stops are barely moved and then darkened
-     * slightly more, which keeps every text tier readable. Measured on the new
-     * base: primary 14.1:1, secondary 7.1:1, tertiary 4.7:1 — the tertiary tier
-     * stays above 4.5:1, and each surface step still separates from the page
-     * (about 1.05-1.21:1), so cards keep their edges.
-     */
+    /** Mist: warm paper surfaces, pewter chrome and graphite ink. */
     const MIST_NEUTRALS = {
-      '--dsw-static-neutral-00': '#d7d7d7',
-      '--dsw-static-neutral-100': '#cccccc',
+      '--dsw-static-neutral-00': '#eeeae2',
+      '--dsw-static-neutral-100': '#d6d3cb',
       '--dsw-static-neutral-1000': '#000000',
-      '--dsw-static-neutral-150': '#c3c3c3',
-      '--dsw-static-neutral-200': '#bbbbbb',
-      '--dsw-static-neutral-250': '#b1b1b1',
-      '--dsw-static-neutral-300': '#a9a9a9',
-      '--dsw-static-neutral-400': '#77797b',
-      '--dsw-static-neutral-50': '#d2d2d2',
-      '--dsw-static-neutral-500': '#575a5e',
+      '--dsw-static-neutral-150': '#cdcac2',
+      '--dsw-static-neutral-200': '#c4c1ba',
+      '--dsw-static-neutral-250': '#b9b6af',
+      '--dsw-static-neutral-300': '#aba9a2',
+      '--dsw-static-neutral-400': '#797973',
+      '--dsw-static-neutral-50': '#e2dfd7',
+      '--dsw-static-neutral-500': '#565852',
       '--dsw-static-neutral-550': '#404246',
       '--dsw-static-neutral-600': '#333435',
       '--dsw-static-neutral-700': '#212121',
       '--dsw-static-neutral-800': '#141414',
       '--dsw-static-neutral-850': '#0f0f10',
       '--dsw-static-neutral-900': '#050505',
-      '--dsw-static-neutral-bluish-00': '#d7d7d7',
-      '--dsw-static-neutral-bluish-100': '#c1c5c9',
+      '--dsw-static-neutral-bluish-00': '#dfddd6',
+      '--dsw-static-neutral-bluish-100': '#bfc0ba',
       '--dsw-static-neutral-bluish-1000': '#050608',
-      '--dsw-static-neutral-bluish-150': '#bfc2c9',
-      '--dsw-static-neutral-bluish-200': '#b7bbc5',
-      '--dsw-static-neutral-bluish-300': '#a4a8ab',
-      '--dsw-static-neutral-bluish-310': '#9fa7b0',
-      '--dsw-static-neutral-bluish-400': '#82878d',
-      '--dsw-static-neutral-bluish-50': '#d0d2d3',
-      '--dsw-static-neutral-bluish-500': '#6d727b',
-      '--dsw-static-neutral-bluish-55': '#ccced2',
-      '--dsw-static-neutral-bluish-60': '#cccdce',
-      '--dsw-static-neutral-bluish-600': '#595c63',
-      '--dsw-static-neutral-bluish-700': '#3d4146',
-      '--dsw-static-neutral-bluish-75': '#c8cacc',
-      '--dsw-static-neutral-bluish-750': '#26272b',
-      '--dsw-static-neutral-bluish-800': '#1c1d1e',
+      '--dsw-static-neutral-bluish-150': '#b9bab4',
+      '--dsw-static-neutral-bluish-200': '#b1b3ad',
+      '--dsw-static-neutral-bluish-300': '#9fa19b',
+      '--dsw-static-neutral-bluish-310': '#979a94',
+      '--dsw-static-neutral-bluish-400': '#737771',
+      '--dsw-static-neutral-bluish-50': '#d1d1ca',
+      '--dsw-static-neutral-bluish-500': '#626660',
+      '--dsw-static-neutral-bluish-55': '#cecec7',
+      '--dsw-static-neutral-bluish-60': '#cbccc5',
+      '--dsw-static-neutral-bluish-600': '#50544f',
+      '--dsw-static-neutral-bluish-700': '#393d39',
+      '--dsw-static-neutral-bluish-75': '#c7c8c1',
+      '--dsw-static-neutral-bluish-750': '#2c302e',
+      '--dsw-static-neutral-bluish-800': '#202421',
       '--dsw-static-neutral-bluish-850': '#161617',
       '--dsw-static-neutral-bluish-875': '#101011',
-      '--dsw-static-neutral-bluish-90': '#c3c7cb',
+      '--dsw-static-neutral-bluish-90': '#c3c4be',
       '--dsw-static-neutral-bluish-900': '#0c0c0c',
       '--dsw-static-neutral-bluish-950': '#080809',
     }
@@ -880,7 +866,7 @@ html:has(body:not([data-ds-dark-theme])) { background-color: #f4f5f4; }
 /* The window shell behind the columns: a step darker than the in-app base so the
    frame reads as a distinct surround, exactly as the light scheme's #f4f5f4 sits
    off its #ffffff base. */
-html[data-retro-scheme='mist'] { background-color: #cbcccd; }
+html[data-retro-scheme='mist'] { background-color: #dfddd6; }
 html[data-retro-scheme='mist'] body { background-color: var(--dsw-alias-bg-base); }
 
 
@@ -1024,6 +1010,18 @@ body [data-phase='hero'] {
   background-size: 100% 100%, 100% 100%, 12px 12px;
   background-position: center top, center top, 0 0;
   background-repeat: no-repeat, no-repeat, repeat;
+}
+
+body [data-phase='hero'][data-qsc-dot-hover='true'] {
+  background-image:
+    radial-gradient(ellipse 62% 44% at 50% 28%, var(--qsc-hero-bloom), transparent 70%),
+    linear-gradient(180deg, var(--qsc-hero-wash), transparent 52%),
+    radial-gradient(circle, var(--qsc-dot-core) 0.7px, var(--qsc-dot-edge) 1.05px, transparent 1.35px),
+    radial-gradient(circle 170px at var(--qsc-dot-x) var(--qsc-dot-y), transparent 12%, var(--dsw-alias-bg-base) 100%),
+    radial-gradient(circle, var(--qsc-guide-dot-lit-core) 1px, var(--qsc-guide-dot-lit-edge) 1.5px, transparent 1.9px);
+  background-size: 100% 100%, 100% 100%, 12px 12px, 100% 100%, 12px 12px;
+  background-position: 0 0;
+  background-repeat: no-repeat, no-repeat, repeat, no-repeat, repeat;
 }
 
 /* The right pane's start page: the accent wash, the 12px dots and a pointer
@@ -1811,7 +1809,7 @@ div[class*='_root']:has(> div [data-sidebar-toggle])::before {
   box-sizing: border-box;
   border: 0.5px solid var(--dsw-alias-border-l3);
   border-radius: var(--dsw-radius-lg);
-  background: color-mix(in srgb, var(--dsw-specific-sidebar-fill) 64%, transparent);
+  background: color-mix(in srgb, var(--dsw-specific-sidebar-fill) 90%, transparent);
   backdrop-filter: blur(16px) saturate(120%);
   box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
   pointer-events: none;
@@ -1925,6 +1923,25 @@ div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [c
   border-radius: var(--dsw-radius-md);
   opacity: 1 !important;
   visibility: visible !important;
+}
+
+/* The host renders a trailing slot inside every panel row, unconditionally,
+   and in the expanded sidebar reserves 31px for it (7px padding + 31px
+   min-width). The rail's rows are 36px wide and centre a single glyph, so that
+   empty box would push the glyph ~15px to the left while the sidebar is open —
+   collapsed it is absolutely positioned and causes no shift, which is why only
+   the expanded state showed the bug. Pin it out of flow here too; nothing
+   occupies it in the rail, so it can never be needed for layout. */
+div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelTrailing'] {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 /* Freeze the host's expanded 16px icon geometry in both sidebar states. The
@@ -2394,7 +2411,7 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
         // pointermove was forcing a full relayout several times per frame.
         ctx.effect(() => {
           const canvasSelector = "[data-conversation-content][data-content-phase='active'], [data-files-page], [data-sidebar-right-tab]:has([data-rw-explorer-toolbar])"
-          const dotSelector = '[data-sidebar-right-guide]'
+          const dotSelector = "[data-sidebar-right-guide], [data-phase='hero']"
           let activeCanvas
           let activeDots
           let canvasRect
@@ -2445,6 +2462,7 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             const canvas = dots ? null : target.closest(canvasSelector)
 
             if (dots) {
+              if (dots.matches("[data-phase='hero']") && !gridLightStore.getSnapshot()) { clear(); return }
               clearCanvas()
               if (dots !== activeDots) {
                 clearDots()
@@ -2484,7 +2502,10 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
           // Turning the glow off while the pointer rests over the canvas must
           // take the highlight away immediately, not on the next move.
           const disposeLight = gridLightStore.subscribe(() => {
-            if (!gridLightStore.getSnapshot()) clearCanvas()
+            if (!gridLightStore.getSnapshot()) {
+              clearCanvas()
+              if (activeDots?.matches("[data-phase='hero']")) clearDots()
+            }
           })
           return () => {
             document.removeEventListener('pointerover', updatePointer)
@@ -2559,7 +2580,6 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
     }
   },
 })
-
 
 
 
