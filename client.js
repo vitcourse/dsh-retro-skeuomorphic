@@ -1,16 +1,6 @@
 /**
- * Client half of dsh-retro-skeuomorphic.
- *
- * Layers two complete dark palettes over the built-in dark scheme: sage green
- * by default, or the persisted Velvet violet choice. Both keep uniform R6
- * corners, a 12px dot grid and the right Start page's centre-visible dot mask.
- * `ctx.theme.overrideTokens` owns the active layer across Dark and Light.
- *
- * The client also turns session state dots into slim accent bars, flattens the
- * New Session row, filters the workspace tree by Local / Remote SSH directory,
- * gives all four right-panel doors a pointer-local border-only glow, and moves
- * navigation, Settings and the avatar onto a persistent centred glass rail.
- * The left workspace column itself keeps its plain fill.
+ * Observatory edition. Palette tokens, paper draft, session file drawer,
+ * floating instrument rail and local/SSH filtering are disposed with the plugin.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-retro-skeuomorphic',
@@ -24,6 +14,12 @@ window.__ModuleLoader__.load({
     const GRID_LIGHT_STORAGE_KEY = 'dsh-retro-skeuomorphic.grid-light'
 
     const LOCALE_ZH = {
+      'station.title': '工作台', 'station.time': '本地时间', 'station.locale': 'zh-CN',
+      'desk.files': '文件',
+      'desk.empty': '工作区',
+      'desk.ssh': '打开 SSH 文件',
+      'desk.choose': '选择工作区后即可浏览文件',
+      'desk.full': '打开完整文件面板',
       'scope.label': '工作区范围',
       'scope.local': '本地',
       'scope.remote': '远程 SSH',
@@ -40,11 +36,17 @@ window.__ModuleLoader__.load({
       'scheme.toLight': '切换到浅色',
       'scheme.toMist': '切换到灰色',
       'scheme.toDark': '切换到深色',
-      'light.label': '主界面光斑',
-      'light.on': '主界面光斑已开启，点击关闭',
-      'light.off': '主界面光斑已关闭，点击开启',
+      'light.solid': '当前：纯色背景，点击切换到格子背景',
+      'light.grid': '当前：格子背景，点击切换到格子背景＋光效',
+      'light.glow': '当前：格子背景＋光效，点击切换到纯色背景',
     }
     const LOCALE_EN = {
+      'station.title': 'Workbench', 'station.time': 'Local time', 'station.locale': 'en-US',
+      'desk.files': 'Files',
+      'desk.empty': 'Workspace',
+      'desk.ssh': 'Open SSH files',
+      'desk.choose': 'Choose a workspace to browse files',
+      'desk.full': 'Open full file browser',
       'scope.label': 'Workspace scope',
       'scope.local': 'Local',
       'scope.remote': 'Remote SSH',
@@ -61,9 +63,9 @@ window.__ModuleLoader__.load({
       'scheme.toLight': 'Switch to Light',
       'scheme.toMist': 'Switch to Grey',
       'scheme.toDark': 'Switch to Dark',
-      'light.label': 'Main canvas glow',
-      'light.on': 'Main canvas glow is on, click to turn it off',
-      'light.off': 'Main canvas glow is off, click to turn it on',
+      'light.solid': 'Solid background · Switch to grid',
+      'light.grid': 'Grid background · Switch to grid with glow',
+      'light.glow': 'Grid with glow · Switch to solid background',
     }
     const EMPTY_WORKSPACES = []
 
@@ -94,31 +96,25 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /**
-     * Persisted switch for the conversation canvas's pointer glow.
-     *
-     * The glow shares a compositor layer with the transcript, so every pointer
-     * move re-rasterises the visible text; no amount of event thinning removes
-     * that. Turning it off is therefore a real setting, not a debug flag: it
-     * drops the six-layer hover background entirely.
-     */
+    const NEXT_CANVAS = { solid: 'grid', grid: 'glow', glow: 'solid' }
     function createGridLightStore() {
-      let enabled = true
+      let mode = 'glow'
       try {
         const saved = window.localStorage.getItem(GRID_LIGHT_STORAGE_KEY)
-        if (saved === 'off') enabled = false
+        if (saved === 'off') mode = 'grid' // Legacy off kept the static grid.
+        else if (Object.hasOwn(NEXT_CANVAS, saved)) mode = saved
       } catch { /* private mode / storage disabled */ }
       const listeners = new Set()
       return {
-        getSnapshot: () => enabled,
+        getSnapshot: () => mode,
         subscribe: (listener) => {
           listeners.add(listener)
           return () => { listeners.delete(listener) }
         },
         set: (next) => {
-          if (next === enabled) return
-          enabled = next
-          try { window.localStorage.setItem(GRID_LIGHT_STORAGE_KEY, enabled ? 'on' : 'off') } catch { /* ignore */ }
+          if (!Object.hasOwn(NEXT_CANVAS, next) || next === mode) return
+          mode = next
+          try { window.localStorage.setItem(GRID_LIGHT_STORAGE_KEY, mode) } catch { /* ignore */ }
           for (const listener of [...listeners]) listener()
         },
       }
@@ -379,7 +375,7 @@ window.__ModuleLoader__.load({
       }, React.createElement(Glyph))
     }
 
-    /** A dot inside a soft ring: the glow itself, dimmed when switched off. */
+    /** The ring represents the pointer-lit grid. */
     function LightGlyph() {
       return React.createElement('svg', {
         viewBox: '0 0 16 16', width: 16, height: 16, fill: 'none',
@@ -390,16 +386,16 @@ window.__ModuleLoader__.load({
       React.createElement('circle', { cx: 8, cy: 8, r: 5.6 }))
     }
 
-    function LightButton({ enabled, label, onClick }) {
-      return React.createElement('button', {
-        type: 'button',
-        className: 'qsc-accent-button qsc-light-button',
-        'data-light': enabled ? 'on' : 'off',
-        'aria-pressed': String(enabled),
-        title: label,
-        'aria-label': label,
-        onClick,
-      }, React.createElement(LightGlyph))
+    function LightButton({ mode, label, onClick }) {
+      const h = React.createElement
+      const icon = mode === 'glow' ? h(LightGlyph) : h('svg', {
+        width: 16, height: 16, viewBox: '0 0 16 16', stroke: 'currentColor', strokeWidth: 1.2, fill: 'none', 'aria-hidden': true,
+      }, h('rect', { x: 2, y: 2, width: 12, height: 12, rx: 2 }),
+      mode === 'grid' && h('path', { d: 'M6 2v12M10 2v12M2 6h12M2 10h12' }))
+      return h('button', {
+        type: 'button', className: 'qsc-accent-button qsc-light-button', 'data-mode': mode,
+        title: label, 'aria-label': label, onClick,
+      }, icon)
     }
 
     /** A cog: a thick hub ring with eight short radial teeth. */
@@ -492,9 +488,9 @@ window.__ModuleLoader__.load({
             onClick: toggleScheme,
           }),
           React.createElement(LightButton, {
-            enabled: gridLight,
-            label: t(gridLight ? 'light.on' : 'light.off'),
-            onClick: () => { setGridLight(!gridLight) },
+            mode: gridLight,
+            label: t('light.' + gridLight),
+            onClick: () => { setGridLight(NEXT_CANVAS[gridLight]) },
           }))))
     }
 
@@ -838,15 +834,179 @@ window.__ModuleLoader__.load({
       return [name, { light: LIGHT_ACCENTS.violet[name] ?? modes.light, dark }]
     }))
 
-    /**
-     * Theme surfaces: uniform squared-off 6px corners, green-tinted elevation hairlines,
-     * and the faint dot grid that appears behind the home-screen hero.
-     *
-     * Typography is independent of the dark palette: Chinese text uses Noto
-     * Serif SC (the installed cut of Source Han Serif / 鎬濇簮瀹嬩綋), Latin letters
-     * and digits use Times New Roman, and the stack falls back through Songti
-     * faces down to serif. Code and terminal fonts are deliberately untouched.
-     */
+    // Occupy only the Files key: Terminal still owns its shell picker, and the
+    // guide keeps its pinned extensions, More menu and native shortcuts.
+    // An original two-ink landscape. Generate it once per palette, not per render.
+    function observatory(violet) {
+      const [ink, shade, pine, lake, air, dawn] = violet
+        ? ['#170f24', '#2c1b3e', '#483059', '#805580', '#c9959b', '#f7bd88']
+        : ['#071e23', '#0e3235', '#1e4b48', '#48766b', '#97ac83', '#f7c47c']
+      const gold = '#f3ca85'
+      const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
+      let seed = 1973
+      const rnd = n => Math.floor(((seed = seed * 16807 % 2147483647) / 2147483647) * n)
+      const drawing = `
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="192" viewBox="0 0 800 192" preserveAspectRatio="none">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="${ink}"/><stop offset=".32" stop-color="${pine}"/><stop offset=".66" stop-color="${air}"/><stop offset=".88" stop-color="${dawn}"/></linearGradient>
+  <linearGradient id="veil"><stop stop-color="${ink}"/><stop offset=".26" stop-color="${shade}" stop-opacity=".97"/><stop offset=".51" stop-color="${shade}" stop-opacity="0"/></linearGradient>
+  <linearGradient id="moon" x2="0" y2="1"><stop stop-color="#fff3c4"/><stop offset="1" stop-color="${dawn}"/></linearGradient>
+  <radialGradient id="sun"><stop stop-color="${gold}" stop-opacity=".8"/><stop offset="1" stop-color="${dawn}" stop-opacity="0"/></radialGradient>
+  <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V4" stroke="${ink}" stroke-width="1.5"/></pattern>
+  <pattern id="etch" width="3" height="3" patternUnits="userSpaceOnUse"><path d="M0 0H3" stroke="${ink}" stroke-width=".8"/></pattern>
+  <path id="fir" d="M0 0l-4 13 2-1-5 10 4-1-7 12 5-2-8 12 11-2v6h4v-6l11 2-8-12 5 2-7-12 4 1-5-10 2 1Z"/>
+  <path id="spark" d="M0-7L1-1 6 0 1 1 0 7-1 1-6 0-1-1Z"/>
+  <path id="ridge" d="M0 160L260 138 310 102 325 106 361 76 378 91 389 89 417 110 438 116 450 126 474 114 493 124 513 118 559 84 595 122 661 108 734 63 783 108 800 104V192H0Z"/>
+</defs>
+<path fill="url(#sky)" d="M0 0H800V192H0Z"/>
+<circle cx="511" cy="95" r="130" fill="url(#sun)"/>
+<g fill="none" stroke="${gold}" stroke-width=".68">
+  <path opacity=".32" d="M241 132Q509-130 790 117M230 145Q525-95 788 152M252 29Q500 138 789 11" stroke-dasharray="2 3"/>
+  <g transform="translate(511 90)">
+    <circle r="62" opacity=".85"/><circle r="65" opacity=".45"/><circle r="84" opacity=".46"/>
+    <circle r="97" stroke-dasharray="1 4" opacity=".7"/><circle r="143" opacity=".35"/>
+    <path opacity=".62" d="${repeat(120, i => {
+      const a = i * Math.PI / 60
+      const p = r => [(Math.cos(a) * r).toFixed(1), (Math.sin(a) * r).toFixed(1)].join(' ')
+      return `M${p(67)}L${p(i % 5 ? 70 : 79)}`
+    })}"/>
+  </g>
+</g>
+<circle cx="511" cy="90" r="51" fill="url(#moon)"/>
+<path d="M447 94h85l-47 2h-72m118 5h40l22-3h-37m-106 8h109l-16 2h-85" fill="${dawn}" opacity=".85"/>
+<path d="M292 87l55-2 21-4 43 1 20 4h39l-5 2zm349-10 70-5 7-4 17 1 12 4 53 3zM474 113h110l-46 3h-74z" fill="#ffe4a7" opacity=".65"/>
+<use href="#ridge" fill="${lake}"/><use href="#ridge" fill="url(#hatch)" opacity=".48"/>
+<path fill="${air}" d="M361 76l-12 25 12-9 2 9 3-11 8 11-2-6 13 11-8-14zM389 89l12 15-9-6 4 10-12-12zM559 84l-11 25 11-7 4 6 6-4 9 6zM734 63l-29 36 16-11-7 15 20-26 3 13 6-8 16 16z"/>
+<path fill="${pine}" d="M0 176L300 109 321 121 338 112 371 141 390 131 428 138 445 145 465 139 495 148 522 141 570 120 601 141 739 97 752 104 800 73V192H0Z"/>
+<path fill="url(#etch)" opacity=".65" d="M300 109L348 131 371 141 390 131 446 146 466 140 522 154H300z"/>
+<path d="M305 152Q444 146 602 151L590 192H330Z" fill="${air}"/>
+<path d="${repeat(38, i => `M${419 + rnd(136)} ${151 + rnd(36)}h${rnd(43) + 2}`)}" stroke="${pine}" opacity=".7"/>
+<path d="M472 152h58m-49 4h34m-28 4h47m-62 3h38m-18 5h49m-88 4h70m-56 4h16" stroke="${gold}" stroke-width="1.6"/>
+<path fill="${shade}" d="M0 133L279 111 318 120 327 113 359 133 402 140 413 153 475 157 423 161 452 173 483 182 504 192H0Z"/>
+<path d="M0 0H800V192H0Z" fill="url(#veil)"/>
+<g fill="${gold}">
+  <path d="${repeat(148, () => `M${rnd(800)} ${rnd(70)}h.1`)}" stroke="${gold}" stroke-linecap="round" stroke-width="1.25" opacity=".64"/>
+  <path d="M263 82L296 57 334 64 358 38 385 29 394 43 361 56 358 38M676 32L711 47 742 26 765 42" fill="none" stroke="${gold}" stroke-width=".68" opacity=".65"/>
+  ${[[263,82],[296,57],[334,64],[358,38],[385,29],[394,43],[361,56],[676,32],[711,47],[742,26],[765,42]].map(([x,y]) => `<circle cx="${x}" cy="${y}" r="1.9"/>`).join('')}
+  <use href="#spark" x="296" y="57"/><use href="#spark" x="742" y="26"/><use href="#spark" x="385" y="29"/>
+</g>
+<!-- Copper dome, cutaway shutter, telescope and lantern windows. -->
+<g transform="translate(632 101)" stroke="${ink}" stroke-linejoin="round" stroke-width="2">
+  <path fill="${pine}" d="M-83 46V24L-54 13H48L80 27V50Z"/>
+  <path fill="${ink}" d="M-91 25L-61 9H55L86 25ZM-79 36H72V50H-79Z"/>
+  <path stroke="${gold}" stroke-width="4" stroke-dasharray="4 5" d="M-78 31H76"/>
+  <path fill="${ink}" d="M-45 45V-8H45V45Z"/>
+  <path fill="${lake}" d="M-44 39V0H-6V39Z"/><path fill="url(#hatch)" d="M-44 39V0H-6V39Z"/>
+  <path stroke="${gold}" stroke-width="1" d="M-43 3v33m-1-30h84"/>
+  ${repeat(7, i => `<path fill="${i % 3 ? dawn : pine}" d="M${i * 12 - 40} 29V16a4 4 0 0 1 8 0V29Z"/>`)}
+  <path fill="${pine}" d="M-50-5A50 50 0 0 1 50-5Z"/>
+  <path fill="${air}" d="M-50-5A50 50 0 0 1 0-55Q-20-51-20-5Z"/>
+  <path fill="url(#hatch)" d="M-50-5A50 50 0 0 1 50-5Z"/>
+  <path fill="${ink}" d="M-27-5Q-25-49-4-55H10Q-5-42-4-5ZM27-5Q24-44 8-54Q44-49 50-5Z"/>
+  <path fill="none" stroke="${gold}" stroke-width="1.4" d="M-48-5Q-44-45-8-52M-28-6Q-24-48-5-54M-4-6Q-6-43 10-54M20-5Q19-44 6-52"/>
+  <path fill="${ink}" d="M-54 0v-7H54V0Z"/><path stroke="${gold}" stroke-width="1.2" d="M-53-5H45"/>
+  <g transform="translate(-16 -34) rotate(32)">
+    <path fill="${ink}" d="M-66-6H9V6H-66Z"/><path stroke="${gold}" d="M-66-4H-6"/>
+    <path fill="${dawn}" d="M-72-10H-62V10H-72ZM-45-8H-41V8H-45Z"/>
+  </g>
+</g>
+<g fill="${ink}">
+  <path d="M0 158L244 148 355 165 389 180 462 187 498 192H0ZM467 192L512 178 550 162 571 152 574 142 671 139 712 148 813 112V192Z"/>
+  ${repeat(37, i => {
+    const x = i < 16 ? 180 + i * 14 : 690 + (i - 16) * 6
+    const h = 17 + rnd(27) + (x > 700 ? (x - 700) * .5 : 0)
+    return `<use href="#fir" transform="translate(${x} ${x < 500 ? 149 + i * 2 - h : 148 - h}) scale(${(h / 44).toFixed(2)})"/>`
+  })}
+</g>
+<path stroke="${lake}" fill="none" d="M498 188l51-18 22-13-5 10 16-16h67m-109 37 32-16-7 9 21-18 20-11m-27 33 37-27 43-9m-35 13 18-6 33-2m16 14 34-19"/>
+<path stroke="${gold}" stroke-width=".9" opacity=".75" d="M550 164l20-13 6-7h36m-62 25 11-5m12-13 15-2m-65 28 15-5"/>
+</svg>`
+      return `url("data:image/svg+xml,${encodeURIComponent(drawing)}")`
+    }
+
+    // Isolated from the navigator: ticking the clock never refreshes the tree.
+    function StationClock({ t }) {
+      const h = React.createElement
+      const [now, setNow] = React.useState(() => new Date())
+      React.useEffect(() => {
+        let timer
+        const tick = () => {
+          clearTimeout(timer)
+          if (document.hidden) return
+          setNow(new Date())
+          timer = setTimeout(tick, 60025 - Date.now() % 60000)
+        }
+        document.addEventListener('visibilitychange', tick)
+        tick()
+        return () => {
+          clearTimeout(timer)
+          document.removeEventListener('visibilitychange', tick)
+        }
+      }, [])
+      const pad = n => String(n).padStart(2, '0')
+      const hr = now.getHours(), min = now.getMinutes()
+      const time = `${pad(hr)}:${pad(min)}`
+      const date = now.toLocaleDateString(t('station.locale') === 'zh-CN' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric', weekday: 'short' })
+      return h('div', { className: 'qsc-station' },
+        h('div', { className: 'qsc-dial', 'aria-hidden': true },
+          h('i', { style: { transform: `rotate(${hr * 30 + min / 2}deg)` } }),
+          h('i', { style: { transform: `rotate(${min * 6}deg)` } })),
+        h('div', { className: 'qsc-almanac' },
+          h('strong', null, t('station.title')), h('span', null, date)),
+        h('time', { dateTime: time, title: t('station.time') }, time))
+    }
+
+    function DeskFiles({ title, kind, sessionId, useSessions, useTabInfo, renderFactorySlot, t }) {
+      const h = React.createElement
+      const { panel, tab } = useTabInfo()
+      const cwd = useSessions(state => state.projectionsBySession?.[sessionId]?.values?.workingDirectory
+        ?? state.byId?.[sessionId]?.projectionValues?.workingDirectory ?? state.byId?.[sessionId]?.cwd)
+      const remote = isRemotePath(cwd)
+      const label = typeof cwd === 'string' && cwd ? cwd.split(/[\\/]/).filter(Boolean).pop() || cwd : t('desk.empty')
+      const onOpen = React.useCallback(address => {
+        if (panel.isFloating) tab.actions.openResource(address)
+        else tab.actions.openResource(address, { paneId: panel.id })
+      }, [panel.id, panel.isFloating, tab.actions])
+      const full = () => {
+        tab.actions.openTab(kind, { replaceTab: true })
+        tab.actions.close()
+      }
+      const icon = (d, size = 17) => h('svg', { width: size, height: size, viewBox: '0 0 24 24',
+        fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true }, h('path', { d }))
+      const openFiles = h('button', { type: 'button', className: 'qsc-open-files', onClick: full },
+        remote ? t('desk.ssh') : title, icon('M5 12h14m-6-6 6 6-6 6', 14))
+      // Do not scan an SSH mirror as if it were the authoritative remote tree.
+      const tree = tab.visible === false ? null : remote ? openFiles : !cwd ? h('span', { className: 'qsc-empty' }, t('desk.choose'))
+        : renderFactorySlot('sidebar.files.navigator', { useTabInfo, page: true, onOpen }, { fallback: openFiles })
+      return h(React.Fragment, null,
+        tab.visible !== false && h(StationClock, { t }),
+        h('button', { type: 'button', 'data-sidebar-right-guide-entry': kind, className: 'qsc-file-key',
+          title, 'aria-label': title, onClick: full },
+          icon('M2 19V5q0-1 1-1h6l2.5 3H21q1 0 1 1v11q0 1-1 1H3q-1 0-1-1M2 10h20'), t('desk.files')),
+        h('div', { className: 'qsc-drawer' },
+          h('div', { className: 'qsc-drawer-heading' },
+            h('strong', { title: cwd }, label),
+            h('button', { type: 'button', title: t('desk.full'), 'aria-label': t('desk.full'), onClick: full },
+              icon('M4 5h7M4 5v7M20 19h-7m7 0v-7M4 5l6 6m10 8-6-6', 15))),
+          h('div', { className: 'qsc-drawer-tree' }, tree),
+          cwd && h('div', { className: 'qsc-drawer-foot' },
+            icon('M2 4h20v13H2zM8 21h8M12 17v4', 14), remote ? t('scope.remote') : t('scope.local'),
+            h('span', { title: cwd }, cwd))))
+    }
+
+    // Engraved compass rose. Static artwork, no new slot, timers or pointer targets.
+    const compassRose = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-32 -32 64 64">
+  <circle r="31" fill="#47311d" stroke="#fff0b8"/><circle r="28.6" fill="#ffdf9c" stroke="#c08a4e" stroke-width="2"/>
+  <circle r="25.2" fill="#f9e8bf" stroke="#75522c" stroke-width="1.2"/><circle r="23" fill="none" stroke="#916338" stroke-width="3" stroke-dasharray=".75 2.2607"/>
+  <circle r="17" fill="none" stroke="#b4915e" stroke-width=".7"/>
+  <path fill="#ae814e" d="M-14-14 0-5 14-14 5 0 14 14 0 5-14 14-5 0Z"/>
+  <path fill="#243839" d="M0-22 5-5 22 0 5 5 0 22-5 5-22 0-5-5Z"/>
+  <path fill="#bf4930" d="M0-24 5-5 0 0-5-5Z"/><path fill="#fff2c6" d="M0-22V0L-4-5ZM0 0 20 0 5-4ZM0 0 0 20 4 5ZM0 0-20 0-5 4Z"/>
+  <circle r="3.5" fill="#bb8038" stroke="#422815"/><circle r="1.5" fill="#fff4c1"/>
+</svg>`)
+
+    // Shared palette and surfaces; native editor, code and terminal fonts remain under host control.
     const STYLES = `
 html body {
   --dsw-font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", serif !important;
@@ -875,17 +1035,6 @@ html[data-retro-accent='violet'] body[data-ds-dark-theme] {
   --qsc-accent: #b39bbd;
   --qsc-selection: rgb(150 120 159 / 34%);
   --qsc-elevation: rgb(117 96 123 / 18%);
-  --qsc-dot-core: rgb(203 184 217 / 42%);
-  --qsc-dot-edge: rgb(203 184 217 / 14%);
-  --qsc-guide-dot-core: rgb(203 184 217 / 36%);
-  --qsc-guide-dot-edge: rgb(203 184 217 / 12%);
-  --qsc-guide-dot-lit-core: rgb(226 212 235 / 58%);
-  --qsc-guide-dot-lit-edge: rgb(203 184 217 / 20%);
-  --qsc-hero-bloom: rgb(150 120 159 / 11%);
-  --qsc-hero-wash: rgb(48 39 52 / 46%);
-  --qsc-guide-glow-center: rgb(117 96 123 / 34%);
-  --qsc-guide-glow-mid: rgb(54 45 59 / 23%);
-  --qsc-guide-glow-edge: rgb(36 31 40 / 12%);
   --qsc-pointer-core: rgb(203 184 217 / 95%);
   --qsc-pointer-mid: rgb(179 155 189 / 46%);
   --qsc-grid-line: rgb(112 98 120 / 26%);
@@ -900,17 +1049,6 @@ body:not([data-ds-dark-theme]) {
   --qsc-accent: #3d8050;
   --qsc-selection: rgb(77 156 97 / 22%);
   --qsc-elevation: rgb(98 125 106 / 14%);
-  --qsc-dot-core: rgb(77 156 97 / 30%);
-  --qsc-dot-edge: rgb(77 156 97 / 10%);
-  --qsc-guide-dot-core: rgb(77 156 97 / 24%);
-  --qsc-guide-dot-edge: rgb(77 156 97 / 8%);
-  --qsc-guide-dot-lit-core: rgb(96 168 116 / 44%);
-  --qsc-guide-dot-lit-edge: rgb(77 156 97 / 16%);
-  --qsc-hero-bloom: rgb(77 156 97 / 8%);
-  --qsc-hero-wash: rgb(225 235 227 / 58%);
-  --qsc-guide-glow-center: rgb(157 197 168 / 26%);
-  --qsc-guide-glow-mid: rgb(207 225 211 / 20%);
-  --qsc-guide-glow-edge: rgb(232 239 233 / 12%);
   --qsc-pointer-core: rgb(63 133 82 / 88%);
   --qsc-pointer-mid: rgb(77 156 97 / 38%);
   /* Light sage grid: the same two measured steps as the light violet set
@@ -926,17 +1064,6 @@ html[data-retro-accent='violet'] body:not([data-ds-dark-theme]) {
   --qsc-accent: #715173;
   --qsc-selection: rgb(150 120 159 / 22%);
   --qsc-elevation: rgb(113 81 115 / 12%);
-  --qsc-dot-core: rgb(113 81 115 / 24%);
-  --qsc-dot-edge: rgb(113 81 115 / 9%);
-  --qsc-guide-dot-core: rgb(113 81 115 / 20%);
-  --qsc-guide-dot-edge: rgb(113 81 115 / 8%);
-  --qsc-guide-dot-lit-core: rgb(148 118 155 / 42%);
-  --qsc-guide-dot-lit-edge: rgb(113 81 115 / 15%);
-  --qsc-hero-bloom: rgb(150 120 159 / 8%);
-  --qsc-hero-wash: rgb(234 228 237 / 58%);
-  --qsc-guide-glow-center: rgb(194 176 201 / 24%);
-  --qsc-guide-glow-mid: rgb(224 215 229 / 20%);
-  --qsc-guide-glow-edge: rgb(239 234 242 / 12%);
   --qsc-pointer-core: rgb(113 81 115 / 88%);
   --qsc-pointer-mid: rgb(150 120 159 / 38%);
   --qsc-grid-line: rgb(148 138 152 / 26%);
@@ -951,23 +1078,63 @@ html[data-retro-accent='violet'] body:not([data-ds-dark-theme]) {
 html[data-retro-scheme='mist'] body:not([data-ds-dark-theme]) {
   --qsc-grid-line: rgb(88 110 96 / 36%);
   --qsc-grid-lit: rgb(64 96 74 / 30%);
-  --qsc-dot-core: rgb(88 110 96 / 40%);
-  --qsc-dot-edge: rgb(88 110 96 / 14%);
-  --qsc-guide-dot-core: rgb(88 110 96 / 34%);
-  --qsc-guide-dot-edge: rgb(88 110 96 / 12%);
-  --qsc-guide-dot-lit-core: rgb(64 96 74 / 52%);
-  --qsc-guide-dot-lit-edge: rgb(88 110 96 / 22%);
 }
 
 html[data-retro-scheme='mist'][data-retro-accent='violet'] body:not([data-ds-dark-theme]) {
   --qsc-grid-line: rgb(100 88 106 / 34%);
   --qsc-grid-lit: rgb(74 62 80 / 30%);
-  --qsc-dot-core: rgb(100 88 106 / 38%);
-  --qsc-dot-edge: rgb(100 88 106 / 13%);
-  --qsc-guide-dot-core: rgb(100 88 106 / 32%);
-  --qsc-guide-dot-edge: rgb(100 88 106 / 11%);
-  --qsc-guide-dot-lit-core: rgb(74 62 80 / 50%);
-  --qsc-guide-dot-lit-edge: rgb(100 88 106 / 20%);
+}
+
+/* Two staggered grain pitches break up the horizontal brush marks.
+   The broad reflection stays static behind the task text. */
+html[data-retro-scheme='light'] body [data-testid='todo-panel'] {
+  --qsc-metal-base: var(--dsw-alias-bg-base);
+  --qsc-metal-grain: rgb(53 61 65 / 3%);
+  --qsc-metal-glint: rgb(255 255 255 / 42%);
+  --qsc-metal-shade: rgb(71 81 87 / 10%);
+  --qsc-metal-shine: rgb(255 255 255 / 65%);
+  --qsc-metal-edge: rgb(64 73 78 / 20%);
+  --qsc-metal-shadow: rgb(32 39 43 / 10%);
+}
+
+html[data-retro-scheme='dark'] body [data-testid='todo-panel'] {
+  --qsc-metal-base: var(--dsw-specific-input-major);
+  --qsc-metal-grain: rgb(0 0 0 / 10%);
+  --qsc-metal-glint: rgb(255 255 255 / 2%);
+  --qsc-metal-shade: rgb(0 0 0 / 21%);
+  --qsc-metal-shine: rgb(235 242 240 / 6%);
+  --qsc-metal-edge: rgb(0 0 0 / 54%);
+  --qsc-metal-shadow: rgb(0 0 0 / 26%);
+}
+
+html:is([data-retro-scheme='light'], [data-retro-scheme='dark']) body [data-testid='todo-panel'] {
+  background:
+    repeating-linear-gradient(0deg, var(--qsc-metal-grain) 0 1px, transparent 1px 4px, var(--qsc-metal-glint) 4px 5px, transparent 5px 9px),
+    repeating-linear-gradient(0deg, transparent 0 2px, var(--qsc-metal-glint) 2px 3px, transparent 3px 7px),
+    linear-gradient(108deg, var(--qsc-metal-shade), var(--qsc-metal-shine) 24%, var(--qsc-metal-shade) 57%, transparent 80%, var(--qsc-metal-shade)),
+    var(--qsc-metal-base);
+  box-shadow:
+    inset 0 1px 0 var(--qsc-metal-shine),
+    inset 0 -1px 0 var(--qsc-metal-shade),
+    0 0 0 1px var(--qsc-metal-edge),
+    0 4px 12px var(--qsc-metal-shadow);
+  backdrop-filter: none;
+}
+
+/* Mist keeps its grey parchment rather than the metal finish. */
+html[data-retro-scheme='mist'] body [data-testid='todo-panel'] {
+  background:
+    radial-gradient(ellipse 80% 60% at 18% 10%, rgb(245 243 237 / 55%), transparent 62%),
+    radial-gradient(ellipse 72% 80% at 92% 96%, rgb(110 106 96 / 10%), transparent 68%),
+    repeating-linear-gradient(0deg, rgb(70 68 62 / 2.5%) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgb(70 68 62 / 1.5%) 0 1px, transparent 1px 6px),
+    linear-gradient(135deg, #e5e2da 0%, #dcd8cf 48%, #d2cec4 100%);
+  border: 1px solid rgb(80 78 72 / 24%);
+  box-shadow:
+    inset 0 1px 0 rgb(248 246 240 / 65%),
+    inset 0 0 28px rgb(84 78 68 / 9%),
+    0 5px 16px rgb(48 46 42 / 13%);
+  backdrop-filter: none;
 }
 
 body[data-ds-dark-theme] {
@@ -976,17 +1143,6 @@ body[data-ds-dark-theme] {
   --qsc-accent: #6fbd86;
   --qsc-selection: rgb(77 156 97 / 34%);
   --qsc-elevation: rgb(126 156 137 / 18%);
-  --qsc-dot-core: rgb(150 186 162 / 46%);
-  --qsc-dot-edge: rgb(150 186 162 / 14%);
-  --qsc-guide-dot-core: rgb(150 186 162 / 40%);
-  --qsc-guide-dot-edge: rgb(150 186 162 / 12%);
-  --qsc-guide-dot-lit-core: rgb(190 216 198 / 62%);
-  --qsc-guide-dot-lit-edge: rgb(150 186 162 / 22%);
-  --qsc-hero-bloom: rgb(77 156 97 / 11%);
-  --qsc-hero-wash: rgb(38 60 46 / 46%);
-  --qsc-guide-glow-center: rgb(67 128 84 / 34%);
-  --qsc-guide-glow-mid: rgb(48 91 62 / 23%);
-  --qsc-guide-glow-edge: rgb(33 57 42 / 12%);
   --qsc-pointer-core: rgb(143 211 164 / 95%);
   --qsc-pointer-mid: rgb(111 189 134 / 45%);
   /* Grid picks up the sage family under the green accent: the same measured
@@ -998,123 +1154,118 @@ body[data-ds-dark-theme] {
   --dsw-focus-ring-color: var(--qsc-accent, #6fbd86);
 }
 
-/* The canvas: a faint grid of round dots under a dark-green wash. The hero
-   page is ONE element — the previous sheet painted two nested elements there,
-   and their 1px origin difference doubled every dot into a colon-like pair.
-   Dot diameter and spacing are both reduced to two thirds of the original. */
-body [data-phase='hero'] {
-  background-image:
-    radial-gradient(ellipse 62% 44% at 50% 28%, var(--qsc-hero-bloom), transparent 70%),
-    linear-gradient(180deg, var(--qsc-hero-wash), transparent 52%),
-    radial-gradient(circle at 50% 50%, var(--qsc-dot-core) 0.7px, var(--qsc-dot-edge) 1.05px, transparent 1.35px);
-  background-size: 100% 100%, 100% 100%, 12px 12px;
-  background-position: center top, center top, 0 0;
-  background-repeat: no-repeat, no-repeat, repeat;
+/* The cover only paints the stock empty-session headline, never a workflow takeover. */
+body {
+  --qsc-hairline: color-mix(in srgb, var(--dsw-alias-label-primary) 15%, transparent);
+  --qsc-sheet: color-mix(in srgb, var(--dsw-specific-input-major, var(--dsw-alias-bg-base)) 88%, #f6e6c1);
+  --qsc-drawer: color-mix(in srgb, var(--dsw-alias-bg-base) 92%, #8d8060);
+  --qsc-sheet-shadow: rgb(46 34 18 / 17%); --qsc-brass: #94642f;
+  --qsc-keycap: linear-gradient(#fff1,transparent 67%,#190e0108),var(--qsc-sheet);
+  --qsc-key-depth: inset 0 1px #fff3,0 2px 0 var(--qsc-hairline),0 3px 3px #12080521;
+  --qsc-heading: '新会话'; --qsc-night: #103434; --qsc-pine: #1e4b48;
+  --qsc-metal: linear-gradient(95deg,#95663c,#f7dca2 12%,#c29153 34%,#ffecb7 54%,#bd8341 76%,#eecd8d 92%,#936334);
+}
+html[data-retro-accent='violet'] body { --qsc-night: #2c1b3e; --qsc-pine: #50335d; }
+body[data-ds-dark-theme] {
+  --qsc-sheet: var(--dsw-specific-input-major, var(--dsw-alias-bg-base)); --qsc-brass: #e0bd85;
+  --qsc-drawer: color-mix(in srgb, var(--dsw-alias-bg-base) 93%, var(--qsc-pine));
+  --qsc-sheet-shadow: rgb(0 0 0 / 40%);
+}
+body:lang(en) { --qsc-heading: 'New session'; }
+body [data-conversation-content][data-content-phase='hero'] [data-conversation-scroll] { justify-content: safe center; }
+body [data-content-phase='hero'] [data-composer-seat] { container: retro-draft / inline-size; padding-block: 32px; }
+body [data-content-phase='hero'] [class*='_composerHero'] {
+  position: relative; box-sizing: border-box; --qsc-inset: 20px;
+  --dsh-composer-side-clearance: 0px; --dsh-composer-card-max-width: 100%;
+  width: min(790px, calc(100% - 68px)); gap: 0; margin-inline: auto; padding: 0 8px 7px;
+  border: 1px solid var(--qsc-hairline); border-radius: 12px 12px 8px 8px;
+  background: var(--qsc-sheet);
+  box-shadow: inset 0 1px rgb(255 255 255 / 8%),
+    0 8px 0 -4px var(--qsc-sheet), 0 8px 0 -3px var(--qsc-hairline),
+    0 15px 0 -7px var(--qsc-sheet), 0 15px 0 -6px var(--qsc-hairline),
+    0 25px 50px -14px var(--qsc-sheet-shadow), 0 3px 7px var(--qsc-sheet-shadow);
+  transition: border-color 180ms ease;
+}
+body [data-content-phase='hero'] [class*='_composerHero']:focus-within { border-color: color-mix(in srgb, var(--qsc-brass) 68%, var(--qsc-hairline)); }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) {
+  --qsc-landscape: ${observatory(false)};
+  display: flex; position: relative; flex: none; box-sizing: border-box; height: auto; aspect-ratio: 800/192;
+  align-self: stretch; justify-content: flex-start; margin: -1px -9px 0; padding: 0; overflow: hidden;
+  background: var(--qsc-landscape) center / 100% 100% no-repeat var(--qsc-night);
+  border-radius: 11px 11px 0 0; color: #ffefce; box-shadow: inset 0 3px 14px #09070144;
+}
+html[data-retro-accent='violet'] body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) { --qsc-landscape: ${observatory(true)}; }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge'])::before {
+  content: ''; position: absolute; inset: 8px; pointer-events: none; border-radius: 5px 5px 0 0;
+  border: 1px solid #f6d29393; outline: 1px solid #f6d29347; outline-offset: 2px;
+}
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge'])::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--qsc-metal); }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack'] {
+  position: relative; display: flex; flex-direction: column; gap: 0; align-items: flex-start;
+  width: auto; margin-left: 6%; text-shadow: 0 2px 6px #0005; pointer-events: none;
+}
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::before {
+  content: 'DEEPSEEK  HARNESS'; white-space: pre; color: #f0ce94;
+  font: 600 clamp(9px,1.38cqi,12px)/1.4 Georgia, serif; letter-spacing: .18em;
+}
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline'] { display: block; font: inherit; color: inherit; }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline'] > * { position:absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline']::before {
+  content: var(--qsc-heading); display: block; white-space: nowrap; margin: .14em 0 .22em;
+  font: 500 clamp(22px,4.8cqi,41px)/1.22 Georgia, var(--dsw-font-family); letter-spacing: -.02em;
+}
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']):lang(zh) [class*='_headline']::before { font-weight: 600; letter-spacing: .18em; font-size: clamp(25px,5.1cqi,44px); }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::after {
+  content: '✦'; color: #f1c885; width: clamp(96px,19cqi,168px); font: 16px/16px Georgia,serif; text-align: center;
+  background: linear-gradient(to right,#e5be7999 42%,transparent 42% 58%,#e5be7999 58%) center / 100% 1px no-repeat;
+}
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_body'] { position: absolute; height: 0; width: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes qsc-transit { 0% {opacity: 0; transform: translate(56px,-25px)} 28% {opacity: .94} 100% {opacity: 0; transform: translate(-64px,30px)} }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']):hover [class*='_body']::after {
+    content: ''; position: absolute; left: min(39cqi,340px); top: 0; width: 80px; height: 1px;
+    background: linear-gradient(90deg,#fff7ce,transparent); rotate: -25deg; opacity: 0; animation: qsc-transit 1.2s ease-out;
+  }
+}
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:not(:has([class*='_previewBadge'])) { height: auto; padding-block: 16px; }
+body [data-content-phase='hero'] [class*='_composerHero'] [class*='_heroWorkspaceRow'] {
+  box-sizing: border-box; flex-wrap: wrap; min-height: 53px; gap: 4px;
+  margin: 0 calc(var(--qsc-inset) - 8px); padding: 9px 0; border-bottom: 1px solid var(--qsc-hairline);
+}
+body [data-content-phase='hero'] [class*='_composerHero'] [class*='_heroWorkspaceRow'] > button { max-width: min(55%, 340px); padding-inline: 7px; background-color: color-mix(in srgb,var(--qsc-accent) 9%,transparent); }
+body [data-content-phase='hero'] [class*='_composerHero'] [class*='_heroWorkspaceRow'] > button:is(:hover,[aria-expanded='true']) { background-color: var(--qsc-selection); }
+body [data-content-phase='hero'] [class*='_composerHero'] [class*='_heroOptions'] { margin-left: auto; }
+body [data-content-phase='hero'] [class*='_composerHero'] [data-composer-card] { background: transparent; box-shadow: none; padding-top: 15px; gap: 10px; }
+body [data-content-phase='hero'] [class*='_composerHero'] [data-input-scroll] { min-height: clamp(54px, 10vh, 92px); font-size: max(15px, var(--dsh-content-font-size, 14px)); }
+body [data-content-phase='hero'] [class*='_composerHero'] [data-composer-card] button[class*='_primary'] { border-radius: 50%; box-shadow: 0 2px 3px var(--qsc-sheet-shadow); }
+@container retro-draft (max-width: 640px) {
+  body [data-content-phase='hero'] [class*='_composerHero'] { width: calc(100% - 32px); --qsc-inset: 13px; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) { aspect-ratio: 4 / 1; }
+  body [data-content-phase='hero'] [class*='_composerHero'] [class*='_heroWorkspaceRow'] { min-height: 46px; padding-block: 6px; }
+}
+@container retro-draft (max-width: 500px) {
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) { aspect-ratio: 3.55 / 1; background-size: 114% 100%; background-position: 78% center; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::before { font-size: 8px; letter-spacing: .09em; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::after { display: none; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline']::before { margin-bottom: 0; }
+}
+@container retro-draft (max-width: 376px) {
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::before { display:none; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) { min-height: 65px; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline']::before { font-size: 18px; }
+}
+@media (max-height: 530px) {
+  body [data-content-phase='hero'] [data-composer-seat] { padding-block: 12px 20px; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) { max-height: 92px;
+    background-image: linear-gradient(90deg,var(--qsc-night),transparent 35%),var(--qsc-landscape);
+    background-size: min(100%,383.33px) 100%, auto 100%; background-position: right; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::after { display:none; }
+  body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline']::before { font-size: 25px !important; }
+  body [data-content-phase='hero'] [class*='_composerHero'] [data-input-scroll] { min-height: 36px; }
+  body [data-content-phase='hero'] [class*='_composerHero'] [class*='_heroWorkspaceRow'] { min-height: 40px; padding-block: 4px; }
 }
 
-body [data-phase='hero'][data-qsc-dot-hover='true'] {
-  background-image:
-    radial-gradient(ellipse 62% 44% at 50% 28%, var(--qsc-hero-bloom), transparent 70%),
-    linear-gradient(180deg, var(--qsc-hero-wash), transparent 52%),
-    radial-gradient(circle, var(--qsc-dot-core) 0.7px, var(--qsc-dot-edge) 1.05px, transparent 1.35px),
-    radial-gradient(circle 170px at var(--qsc-dot-x) var(--qsc-dot-y), transparent 12%, var(--dsw-alias-bg-base) 100%),
-    radial-gradient(circle, var(--qsc-guide-dot-lit-core) 1px, var(--qsc-guide-dot-lit-edge) 1.5px, transparent 1.9px);
-  background-size: 100% 100%, 100% 100%, 12px 12px, 100% 100%, 12px 12px;
-  background-position: 0 0;
-  background-repeat: no-repeat, no-repeat, repeat, no-repeat, repeat;
-}
-
-/* The right pane's start page: the accent wash, the 12px dots and a pointer
-   highlight, all as background layers of ONE element, so there is a single grid
-   origin and the two dot sets can never drift apart.
-
-   Two constraints shaped this:
-     - The wash must survive the pointer. A veil placed ABOVE the wash erases it,
-       which is exactly what made the purple bloom vanish on hover. So the wash is
-       the TOPMOST layer here; the fade veil below it can only affect what is
-       beneath the wash — the dots.
-     - The dots must fade at both ends AND brighten near the cursor. Layer 3
-       (resting dots) sits above layer 4 (pointer veil), so the pointer brightens
-       without erasing the dots beyond the circle; layer 2 fades everything below
-       it, so both dot sets obey the same vertical falloff.
-
-   Layers, top to bottom:
-     1. accent wash;
-     2. vertical fade (~82% canvas at each end, clear through the middle);
-     3. resting dots;
-     4. pointer veil (clear inside the cursor's circle, canvas outside);
-     5. brighter dots, visible only through that clear centre.
-   No mask and no pseudo-element is used, so the cards and the wash are never
-   clipped. The host already uses .guide::after as the flex spacer that lifts the
-   centred column, so that layer stays untouched. */
-body [data-dockkit-pane]:has([data-sidebar-right-guide]) {
-  position: relative;
-  background-color: var(--dsw-alias-bg-base);
-}
-
-body [data-sidebar-right-guide] {
-  position: relative;
-  isolation: isolate;
-  background-image:
-    /* 1. accent wash, on top so nothing below can cover it */
-    radial-gradient(
-      ellipse 92% 72% at 50% 46%,
-      var(--qsc-guide-glow-center) 0%,
-      var(--qsc-guide-glow-mid) 36%,
-      var(--qsc-guide-glow-edge) 60%,
-      transparent 82%),
-    /* 2. vertical fade for the dots below */
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 82%, transparent) 0%,
-      transparent 30%, transparent 70%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 82%, transparent) 100%),
-    /* 3. resting dots */
-    radial-gradient(circle at 50% 50%, var(--qsc-guide-dot-core) 0.7px, var(--qsc-guide-dot-edge) 1.05px, transparent 1.35px);
-  background-size: 100% 100%, 100% 100%, 12px 12px;
-  background-position: 0 0, 0 0, 0 0;
-  background-repeat: no-repeat, no-repeat, repeat;
-}
-
-body [data-sidebar-right-guide][data-qsc-dot-hover='true'] {
-  background-image:
-    /* 1. accent wash */
-    radial-gradient(
-      ellipse 92% 72% at 50% 46%,
-      var(--qsc-guide-glow-center) 0%,
-      var(--qsc-guide-glow-mid) 36%,
-      var(--qsc-guide-glow-edge) 60%,
-      transparent 82%),
-    /* 2. vertical fade */
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 82%, transparent) 0%,
-      transparent 30%, transparent 70%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 82%, transparent) 100%),
-    /* 3. resting dots, above the pointer veil so they survive outside it */
-    radial-gradient(circle at 50% 50%, var(--qsc-guide-dot-core) 0.7px, var(--qsc-guide-dot-edge) 1.05px, transparent 1.35px),
-    /* 4. pointer veil: clear inside the circle, canvas outside it */
-    radial-gradient(circle 170px at var(--qsc-dot-x, 50%) var(--qsc-dot-y, 50%),
-      transparent 0%, transparent 24%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 60%, transparent) 52%,
-      var(--dsw-alias-bg-base) 84%),
-    /* 5. brighter dots, visible only through that clear centre */
-    radial-gradient(circle at 50% 50%, var(--qsc-guide-dot-lit-core) 0.7px, var(--qsc-guide-dot-lit-edge) 1.1px, transparent 1.45px);
-  background-size: 100% 100%, 100% 100%, 12px 12px, 100% 100%, 12px 12px;
-  background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
-  background-repeat: no-repeat, no-repeat, repeat, no-repeat, repeat;
-}
-
-body [data-sidebar-right-guide] > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* Graph paper on the two panes that would otherwise be flat black: a live
-   conversation and the right pane's workspace-files page. The home / start page
-   is deliberately excluded — it keeps its dot grid and wash.
-
-   The pitch is 1.2x the dot grid's 12px (14.4px), so the lattice reads as its
-   own material rather than as misaligned dots.
-
+/* Graph paper is shared by the blank draft and the active transcript.
    Everything is drawn as background layers of the element itself: an element's
    own background paints above its parent's and below its content, so the
    lattice needs no pseudo-element, no z-index and — crucially — no stacking
@@ -1133,30 +1284,11 @@ body [data-sidebar-right-guide] > * {
    the grid, never erase the part of it that lies outside the circle. Inside the
    circle both lattices stack, so the lines step up by one visible increment
    rather than being replaced by a glow. */
-body [data-conversation-content][data-content-phase='active'],
-body [data-files-page] {
-  position: relative;
-  background-image:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
-      transparent 16%, transparent 84%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
-  background-repeat: no-repeat, repeat, repeat;
-  /* Anchored to the bottom edge of the pane, which both panes share: the two
-     lattices stay in phase where they meet, so the conversation column and the
-     files pane read as one continuous sheet instead of two separate grids. */
-  background-position: 0 100%, 0 100%, 0 100%;
-}
-
 /* The pointer highlight lives on the canvas element, but its coordinates are
    registered as NON-INHERITING. That registration is the whole performance fix:
    an ordinary custom property inherits, so writing it on the conversation
    container invalidated style for every descendant — the entire transcript, with
-   its code blocks and tool cards — on each pointermove. The Start page felt
-   fluid only because its subtree is four cards. With inherits set to false, the
+   its code blocks and tool cards — on each pointermove. With inherits set to false, the
    invalidation stops at the element that actually paints the gradient. */
 @property --qsc-grid-x {
   syntax: '<length>';
@@ -1168,35 +1300,6 @@ body [data-files-page] {
   syntax: '<length>';
   inherits: false;
   initial-value: 40%;
-}
-
-/* The same registration for every other pointer-driven coordinate. The guide
-   holds four cards and the rail holds several buttons, so an inheriting property
-   there also restyles a subtree on every move; none of these values is meant to
-   travel to descendants, so declaring them non-inheriting is both correct and
-   measurably cheaper. */
-@property --qsc-dot-x {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 50%;
-}
-
-@property --qsc-dot-y {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 50%;
-}
-
-@property --qsc-guide-x {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 50%;
-}
-
-@property --qsc-guide-y {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 50%;
 }
 
 @property --qsc-rail-x {
@@ -1211,8 +1314,7 @@ body [data-files-page] {
   initial-value: 50%;
 }
 
-body [data-conversation-content][data-content-phase='active'],
-body [data-files-page] {
+body [data-conversation-content]:is([data-content-phase='active'], [data-content-phase='hero']) {
   position: relative;
   background-image:
     linear-gradient(180deg,
@@ -1229,8 +1331,7 @@ body [data-files-page] {
   background-position: 0 100%, 0 100%, 0 100%;
 }
 
-body [data-conversation-content][data-content-phase='active'][data-qsc-grid-hover='true'],
-body [data-files-page][data-qsc-grid-hover='true'] {
+body [data-conversation-content]:is([data-content-phase='active'], [data-content-phase='hero'])[data-qsc-grid-hover='true'] {
   background-image:
     /* 1. top/bottom falloff */
     linear-gradient(180deg,
@@ -1286,109 +1387,18 @@ body [data-conversation-content][data-content-phase='active'] [data-composer-sea
   background-repeat: no-repeat, repeat, repeat, no-repeat;
 }
 
-/* The navigator normally paints its own bg-base fill, which would cut the
-   lattice off at the tree's edge. Drop it only while the tree owns the whole
-   page: once a preview shares the pane the navigator is a raised card and keeps
-   its fill so it still separates from the preview beside it. */
-body [data-files-page]:not(:has([data-document-preview])) [data-files-navigator] {
-  background-color: transparent;
+html[data-qsc-canvas='solid'] body [data-conversation-content]:is([data-content-phase='active'], [data-content-phase='hero']) {
+  background: var(--dsw-alias-bg-base);
+}
+html[data-qsc-canvas='solid'] body [data-conversation-content][data-content-phase='active'] [data-composer-seat] {
+  background-image: linear-gradient(180deg,transparent,var(--dsw-alias-bg-base) 36px);
+  background-size: 100% 100%; background-position: 0 0; background-repeat: no-repeat;
 }
 
-/* The SSH workspace files pane.
-   In a remote session the dsh-remote plugin registers its own tree under the
-   files tab kind, so the host's FilesBody — the only thing that carries
-   data-files-page — never renders, and the rule above matched nothing. The
-   remote tree's own root is transparent and carries no stable hook, so the
-   lattice goes on the host's tab body, which is the one box that always wraps
-   it. The :has() keeps this off every other tab, including the tab title,
-   which carries the same data attribute on a span.
-
-   No position here on purpose. The tab body is not a containing block today,
-   and promoting it would re-anchor any absolutely positioned child the remote
-   tree or the docking kit places inside it; a background needs none. */
-body [data-sidebar-right-tab]:has([data-rw-explorer-toolbar]) {
-  background-image:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
-      transparent 16%, transparent 84%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
-  background-repeat: no-repeat, repeat, repeat;
-  background-position: 0 100%, 0 100%, 0 100%;
-}
-
-body [data-sidebar-right-tab]:has([data-rw-explorer-toolbar])[data-qsc-grid-hover='true'] {
-  background-image:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
-      transparent 16%, transparent 84%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    radial-gradient(circle 150px at var(--qsc-grid-x, 50%) var(--qsc-grid-y, 40%),
-      transparent 0%, transparent 26%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 55%, transparent) 52%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 88%, transparent) 74%,
-      var(--dsw-alias-bg-base) 92%),
-    linear-gradient(to right, var(--qsc-grid-lit) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-lit) 0 1px, transparent 1px 14.4px);
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px, 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
-  background-repeat: no-repeat, repeat, repeat, no-repeat, repeat, repeat;
-}
-
-/* The terminal tab.
-   The host's screen box fills itself with an opaque bg-base, so a lattice on
-   the tab body is hidden behind it and only shows in the states that render no
-   screen at all — loading, and the "terminal is missing" card. That rule is the
-   one above this comment.
-
-   Once the emulator is mounted, its background layer is the viewport — xterm
-   gives it a full-bleed inset over the whole root and its own base CSS fills
-   it, and the host recolours it with bg-base. The scroll container is the other
-   box xterm fills from the theme background it reads off the screen box. The
-   lattice is painted on both as a background-image, over each box's own colour:
-   whichever one ends up on top, its lattice is visible, and the rows — DOM
-   spans whose default-background cells paint no fill — let it show through.
-
-   Nothing here makes any box transparent, and no colour is overridden. The
-   host's cursor observer reads the scroll container's computed background as
-   the surface behind a translucent cell and picks the cursor ink from its
-   contrast; clearing that colour would make it compute against black and flip
-   the cursor in light mode. The longhand background-image also outranks the
-   host's background shorthand, so the colour stays and only the paint is
-   added.
-
-   No pointer layer: this lattice rests under a full-screen emulator that
-   repaints on every byte of output, and a per-move repaint on top of that costs
-   far more than the glow is worth. */
-body [data-sidebar-right-tab]:has([data-sidebar-terminal]) {
-  background-image:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
-      transparent 16%, transparent 84%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
-  background-repeat: no-repeat, repeat, repeat;
-  background-position: 0 100%, 0 100%, 0 100%;
-}
-
-body [data-sidebar-right-tab]:has([data-sidebar-terminal]) .xterm-viewport,
-body [data-sidebar-right-tab]:has([data-sidebar-terminal]) .xterm-scrollable-element {
-  background-image:
-    linear-gradient(180deg,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
-      transparent 16%, transparent 84%,
-      color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
-  background-repeat: no-repeat, repeat, repeat;
-  background-position: 0 0, 0 0, 0 0;
-}
+/* Neutral right surfaces leave the grid to the conversation. */
+body [data-files-page], body [data-sidebar-right-tab]:has([data-rw-explorer-toolbar]),
+body [data-sidebar-right-tab]:has([data-sidebar-terminal]) { background-color: var(--qsc-drawer); }
+body [data-files-page] [data-files-navigator]:not([data-files-navigator-mode]) { background-color: transparent; }
 
 body ::selection { background: var(--qsc-selection); }
 
@@ -1464,262 +1474,192 @@ body [data-message-bubble] {
   background: var(--qsc-accent-strong, #4d9c61) !important;
 }
 
-/* The top action is a flat row like its neighbours, not a bordered card:
-   a small plus glyph and a left-aligned label, 34px tall, transparent until
-   hovered. The scope of the rule is the expanded sidebar only — the label
-   exists only there, so the 36px collapsed rail control keeps its geometry. */
-[class*='newSessionRow']:has(span[class*='newSessionLabel']) {
-  margin: 0 8px 2px !important;
-  flex-wrap: wrap !important;
-  row-gap: 2px !important;
+/* Both rows use the same gutters. Keep the native toggle outside the brand action. */
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) { --qsc-left-inset: 3px; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] {
+  height: 52px !important; margin: 5px var(--qsc-left-inset) 0 !important; padding: 0 9px !important;
+  --dsw-alias-label-primary-inverted: var(--qsc-night); color: #ffedc5;
+  border: 1px solid #120d0859; border-radius: 7px; outline: 1px solid #eac48b59; outline-offset: -4px;
+  background: repeating-radial-gradient(circle at 7% 134%,transparent 0 12px,#ffd39610 12px 13px),linear-gradient(115deg,var(--qsc-night),var(--qsc-pine));
+}
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] > :has(> [class*='_brandIdentity']) { container: retro-badge / inline-size; height: 100%; padding: 0 !important; color: inherit; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] > :has(> [class*='_brandIdentity']):focus-visible { outline: 2px solid #fff2a8; outline-offset: -5px; }
+html:not([data-windows-titlebar]) div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [data-sidebar-toggle] { color: #ffedc5; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [class*='_brandIdentity'] { width: 100%; height: auto; gap: 4px; transform: none !important; justify-content: center; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [class*='_brandIdentity']::before {
+  content: ''; flex: none; width: 32px; aspect-ratio: 1; margin-right: 3px;
+  background: url("data:image/svg+xml,${compassRose}") center / contain no-repeat; transition: transform 320ms ease;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] button:hover [class*='_brandIdentity']::before { transform: rotate(22.5deg); }
+}
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [class*='_brandName'] { min-width: 0; max-width: 156px; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [class*='_brandName'] svg { max-width: 100%; height: auto; }
+@container retro-badge (width < 198px) {
+  [class*='_logoRow'] [class*='_brandMark'] { display: none; }
+}
+@container retro-badge (width < 142px) {
+  [class*='_logoRow'] [class*='_brandIdentity']::before { display: none; }
+}
+@container retro-badge (width < 104px) {
+  [class*='_logoRow'] [class*='_brandName'] { display: none; }
+  [class*='_logoRow'] [class*='_brandMark'] { display: inline-flex; }
 }
 
-[class*='newSessionRow'] > [data-slot='sidebar.session.action'] {
-  display: contents !important;
+/* The native button keeps its shortcut, accessible label and focus handling. */
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] { margin: 5px var(--qsc-left-inset) 3px !important; flex-wrap: wrap !important; row-gap: 1px !important; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] > [data-slot='sidebar.session.action'] { display: contents !important; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] button[class*='_newSession'] {
+  height: 34px; padding: 4px 7px; justify-content: flex-start; border: 0;
+  color: var(--dsw-alias-label-primary); font: 500 14px/20px var(--dsw-font-family);
+  background: transparent !important; box-shadow: none;
+}
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] button[class*='_newSession']:hover { background: var(--qsc-hairline) !important; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionContent'] { justify-content: flex-start; gap: 9px; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionContent'] > svg { color: var(--qsc-brass); }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionShortcut'] { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+@container (max-width: 166px) {
+  div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionShortcut'] { display: none; }
 }
 
-[class*='newSessionRow']:has(span[class*='newSessionLabel']) button[class*='newSession'] {
-  height: 34px !important;
-  padding: 6px 8px !important;
-  justify-content: flex-start !important;
-  border: 0 !important;
-  border-radius: var(--dsw-radius-sm) !important;
-  background: transparent !important;
-  color: var(--dsw-alias-label-primary) !important;
-  font-size: 13.5px !important;
-  font-weight: 400 !important;
-}
-
-[class*='newSessionRow']:has(span[class*='newSessionLabel']) span[class*='newSessionContent'] {
-  justify-content: flex-start !important;
-  gap: 8px !important;
-}
-
-[class*='newSessionRow']:has(span[class*='newSessionLabel']) span[class*='newSessionContent'] > svg {
-  display: none !important;
-}
-
-/* The stock chat glyph is replaced by a two-hairline plus, matching the
-   small "new task" icon without loading another asset. */
-[class*='newSessionRow']:has(span[class*='newSessionLabel']) span[class*='newSessionContent']::before {
-  content: '';
-  flex: none;
-  width: 14px;
-  height: 14px;
-  background:
-    linear-gradient(currentColor, currentColor) center / 14px 1.4px no-repeat,
-    linear-gradient(currentColor, currentColor) center / 1.4px 14px no-repeat;
-  opacity: 0.85;
-}
-
-[class*='newSessionRow']:has(span[class*='newSessionLabel']) span[class*='newSessionShortcut'] {
-  display: none !important;
-}
-
-@media (hover: hover) {
-  [class*='newSessionRow']:has(span[class*='newSessionLabel']) button[class*='newSession']:hover {
-    background: rgb(255 255 255 / 6%) !important;
-  }
-}
-
-/* Local / Remote SSH scope switcher, appended under the New Session row by the
-   sidebar.session.action occupant. These stay small ghost icons. */
 .qsc-scope-row {
-  flex: 0 0 100%;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 1px 0 0 2px;
+  box-sizing: border-box; flex: 0 0 100%; min-width: 0; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 0 6px; border-bottom: 1px solid var(--qsc-hairline);
+  container: retro-switches / inline-size;
 }
-
-.qsc-scope-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 26px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dsw-radius-sm);
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
+.qsc-scope-group, .qsc-accent-group { display: flex; gap: 3px; align-items: center; }
+.qsc-tool-divider { flex: 1; }
+.qsc-scope-button, .qsc-accent-button {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  margin: 0; padding: 0; height: 27px; width: 28px; border: 1px solid transparent; border-radius: 5px;
+  color: var(--dsw-alias-label-secondary); background: transparent; cursor: pointer;
 }
-
-@media (hover: hover) {
-  .qsc-scope-button:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-    color: var(--dsw-alias-label-primary);
-  }
-}
-
+.qsc-scope-button:hover, .qsc-accent-button:hover { background: var(--qsc-hairline); color: var(--dsw-alias-label-primary); }
 .qsc-scope-button[data-active='true'] {
-  color: var(--qsc-accent, #6fbd86);
-  background: var(--dsw-alias-button-ghost-active-fill);
+  color: var(--qsc-brass); box-shadow: inset 0 -2px var(--qsc-brass);
 }
-
-.qsc-scope-button:focus-visible {
-  outline: 1px solid var(--qsc-accent, #6fbd86);
-  outline-offset: -1px;
-}
-
-.qsc-scope-group,
-.qsc-accent-group {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.qsc-tool-divider {
-  align-self: center;
-  width: 1px;
-  height: 14px;
-  margin: 0 4px;
-  background: var(--dsw-alias-border-l2);
-}
-
-.qsc-accent-group {
-  margin-left: auto;
-  padding-right: 8px;
-  gap: 3px;
-}
-
-.qsc-accent-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 26px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: var(--dsw-radius-sm);
-  background: transparent;
-  cursor: pointer;
-}
-
-.qsc-accent-button:hover {
-  background: var(--dsw-alias-button-ghost-active-fill);
-}
-
-.qsc-accent-button:focus-visible {
-  outline: 1px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  outline-offset: -1px;
-}
-
-.qsc-scheme-button {
-  color: var(--dsw-alias-label-secondary);
-}
-
-.qsc-scheme-button:hover {
-  color: var(--dsw-alias-label-primary);
-}
-
-.qsc-scheme-button svg { display: block; }
-
-/* The glow switch reads as the glow itself: lit in the accent while on, the
-   ring dropped to the faintest ink while off so the state is legible without
-   relying on colour alone. */
-.qsc-light-button {
-  color: var(--qsc-accent, #6fbd86);
-}
-
-.qsc-light-button[data-light='off'] {
-  color: var(--dsw-alias-label-tertiary);
-}
-
-.qsc-light-button[data-light='off'] circle:first-child {
-  opacity: 0.25;
-}
-
-.qsc-light-button svg { display: block; }
-
-.qsc-accent-swatch {
-  width: 12px;
-  height: 12px;
-  border: 1px solid rgb(255 255 255 / 22%);
-  border-radius: 50%;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 24%);
-}
-
+.qsc-scope-button:focus-visible, .qsc-accent-button:focus-visible { outline: 2px solid var(--qsc-brass); outline-offset: -2px; }
+.qsc-light-button[data-mode='glow'] { color: var(--qsc-accent-strong,var(--qsc-brass)); }
+.qsc-accent-swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid var(--qsc-hairline); }
 .qsc-accent-swatch[data-accent='sage'] { background: #6fbd86; }
 .qsc-accent-swatch[data-accent='violet'] { background: #b39bbd; }
-
-/* Right-panel start cards: Every door uses one muted ink. The shipped
-   artwork is multicolour (amber folder, blue terminal and globe), so flatten
-   every glyph to one solid grey-white instead of chasing per-icon colours. */
-body[data-ds-dark-theme] [data-sidebar-right-guide] svg {
-  filter: brightness(0) invert(0.78);
+@container retro-switches (max-width: 162px) {
+  .qsc-scope-button, .qsc-accent-button { width: min(26px,18cqw); }
+  .qsc-tool-divider { margin: 0 2px; }
 }
 
-body:not([data-ds-dark-theme]) [data-sidebar-right-guide] svg {
-  filter: brightness(0) invert(0.38);
+/* The instrument cluster and the native keys share a frame. The drawer
+   always takes the remaining space, even with extra pinned providers. */
+body [data-sidebar-right-guide]:has(.qsc-file-key) {
+  --qsc-key: color-mix(in srgb, var(--qsc-accent) 15%, var(--qsc-drawer));
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto 52px minmax(160px, 1fr); grid-auto-rows: 52px;
+  gap: 8px 5px; align-items: stretch; align-content: start; min-height: 0; min-width: 0;
+  padding: 11px; container: retro-tools / inline-size;
+  background: repeating-linear-gradient(0deg,#81744e08 0 1px,transparent 1px 3px),var(--qsc-drawer);
+  box-shadow: inset 1px 0 var(--qsc-hairline);
+}
+body .qsc-station {
+  box-sizing: border-box; grid-area: 1 / 1 / 2 / -1; position: relative; display: flex; align-items: center;
+  gap: 11px; height: 82px; padding: 0 15px; border-radius: 9px; color: #ffedc5;
+  border: 1px solid #120d089c; outline: 1px solid #eac48b73; outline-offset: -5px;
+  background: repeating-radial-gradient(circle at 95% 160%,transparent 0 10px,#ffd39616 10px 11px),
+    linear-gradient(120deg,var(--qsc-night),var(--qsc-pine) 72%,var(--qsc-night));
+  box-shadow: inset 0 2px 7px #0007,0 1px 1px #fff3;
+}
+body .qsc-dial {
+  position: relative; width: 52px; height: 52px; flex: none; border-radius: 50%;
+  background: radial-gradient(circle,#f4dfb2 0 51%,transparent 52%),
+    repeating-conic-gradient(#654729 0deg 2deg,transparent 2deg 30deg) center / 100% 100%,#f4dfb2;
+  border: 3px double #94632f; box-sizing: border-box; outline: 1px solid #ffdead;
+  box-shadow: inset 1px 2px 4px #40210185,0 3px 5px #0009;
+}
+body .qsc-dial i { position: absolute; left: calc(50% - 1px); bottom: 50%; width: 2px; height: 28%; border-radius: 2px; background: #422d20; transform-origin: 50% 100%; }
+body .qsc-dial i + i { height: 39%; background: #aa4526; }
+body .qsc-dial::after { content: ''; position: absolute; inset: calc(50% - 3px); background: #aa6b36; border-radius: 50%; box-shadow: inset 1px 1px #ffdb9a; }
+body .qsc-almanac { display: grid; min-width: 0; gap: 3px; }
+body .qsc-almanac > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+body .qsc-almanac strong { font: 600 18px/1.2 Georgia,var(--dsw-font-family); letter-spacing: .03em; }
+body .qsc-almanac span { font-size: 12px; color: #ecd3a8; }
+body .qsc-station time { margin-left: auto; font: 20px/1 Georgia,serif; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+@container retro-tools (max-width: 260px) { body .qsc-station time { display: none; } }
+@container retro-tools (max-width: 184px) { body .qsc-dial { width: 35px; height: 35px; } body .qsc-station { height: 60px; padding-inline: 9px; gap: 8px; } }
+@media (max-height: 580px) {
+  body .qsc-station { height: 42px; } body .qsc-station .qsc-dial, body .qsc-station .qsc-almanac span { display: none; }
+  body .qsc-station time { display: block; font-size: 15px; } body .qsc-almanac strong { font-size: 15px; }
 }
 
-/* All four doors, including Terminal's provider-owned div, share one hover
-   surface. Terminal's full-size ghost launch button stays transparent so it
-   cannot hide or double the card's hover fill. */
-[data-sidebar-right-guide] :is([data-sidebar-right-guide-entry], button[class*='_entry']) {
-  position: relative;
-  isolation: isolate;
-  transition: background-color 140ms ease;
+body [data-sidebar-right-guide]:has(.qsc-file-key)::after,
+body [data-sidebar-right-guide]:has(.qsc-file-key) > [class*='_hero'],
+body [data-sidebar-right-guide] > [class*='_entryCell']:has([data-sidebar-right-guide-entry='dsh-remote/explorer']) { display: none; }
+body [data-sidebar-right-guide] > [class*='_entryCell']:has(.qsc-file-key) { display: contents; }
+body [data-sidebar-right-guide]:has(.qsc-file-key) > :is([class*='_entryCell'],[class*='_moreAnchor']) { width: 100%; min-width: 0; }
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button[aria-haspopup='menu']) {
+  position: relative; box-sizing: border-box; display: flex; flex-flow: column; justify-content: center; align-items: center;
+  width: 100%; min-width: 0; max-width: 100%; height: 50px; min-height: 0; padding: 4px 2px; gap: 4px;
+  color: var(--dsw-alias-label-secondary); background: var(--qsc-keycap);
+  border: 1px solid var(--qsc-hairline); border-radius: 7px;
+  box-shadow: var(--qsc-key-depth);
+  font: 12px/15px var(--dsw-font-family); cursor: pointer; text-align: center;
+  transition: background-color 110ms, box-shadow 110ms;
+}
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button):hover { background: var(--qsc-key); }
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is(.qsc-file-key, [data-sidebar-right-guide-entry]:active, [class*='_moreAnchor'] button[aria-expanded='true']) {
+  color: #ffe8b7; background: linear-gradient(155deg,var(--qsc-pine),var(--qsc-night)); border-color: #956c3b;
+  box-shadow: inset 0 1px #ffdf9340,0 2px 0 #815f35,0 3px 4px #12080533;
+}
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button) > :is([class*='_entryIcon'], [class*='_icon']) {
+  width: 17px; height: 17px; color: inherit;
+}
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor']) > :is([class*='_entryIcon'], [class*='_icon']) svg,
+body [data-sidebar-right-guide]:has(.qsc-file-key) [class*='_moreAnchor'] [class*='_entryIcon'] svg { width: 17px; height: 17px; filter: grayscale(1); }
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button) > :is([class*='_entryText'], [class*='_text']) {
+  flex: none; align-items: center; max-width: 100%; height: 15px; gap: 0;
+}
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([class*='_entryTitle'], [data-sidebar-right-guide-entry='terminal'] [class$='_title']) {
+  max-width: 100%; font: 12px/15px var(--dsw-font-family); color: inherit;
+}
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor']) :is([class*='_entryDescription'], [class*='_description'], [class*='_shortcut'], kbd),
+body [data-sidebar-right-guide]:has(.qsc-file-key) button[data-sidebar-right-guide-entry] > :nth-child(n+3) { display: none; }
+body [data-sidebar-right-guide] [data-sidebar-right-guide-entry='terminal'] [class*='_titleRow'] { gap: 0; height: 15px; max-width: 100%; }
+body [data-sidebar-right-guide] [data-sidebar-right-guide-entry='terminal'] [class*='_trigger'] { width: 14px; height: 16px; min-width: 0; padding: 0; }
+body [data-sidebar-right-guide] [data-sidebar-right-guide-entry='terminal'] [class*='_main'] { background: transparent; }
+body:lang(zh) [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry='terminal'] [class$='_title'], [class*='_moreAnchor'] [class*='_entryTitle']) { font-size: 0; }
+body:lang(zh) [data-sidebar-right-guide]:has(.qsc-file-key) [data-sidebar-right-guide-entry='terminal'] [class$='_title']::after { content: '终端'; font-size: 12px; }
+body:lang(zh) [data-sidebar-right-guide]:has(.qsc-file-key) [class*='_moreAnchor'] [class*='_entryTitle']::after { content: '更多'; font-size: 12px; }
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button[aria-haspopup='menu']):active { translate: 0 2px; box-shadow: inset 0 2px 4px #0003; }
+body .qsc-drawer {
+  grid-area: 3 / 1 / 4 / -1; display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  margin-top: 10px; background: var(--qsc-sheet); border: 1px solid var(--qsc-hairline); border-radius: 7px;
+  box-shadow: 0 -5px 0 -2px var(--qsc-key),0 -5px 0 -1px var(--qsc-hairline),0 2px 5px var(--qsc-sheet-shadow);
+}
+body .qsc-drawer-heading, body .qsc-drawer-foot { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 10px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
+body .qsc-drawer-heading { height: 41px; background: color-mix(in srgb,var(--qsc-brass) 10%,transparent); border-radius: 6px 6px 0 0; border-bottom: 1px solid var(--qsc-hairline); }
+body .qsc-drawer-heading::before { content: ''; width: 15px; height: 12px; background: var(--qsc-metal); clip-path: polygon(0 0,40% 0,55% 21%,100% 21%,100% 100%,0 100%); flex: none; }
+body .qsc-drawer-heading strong, body .qsc-drawer-foot span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+body .qsc-drawer-heading strong { font-size: 14px; color: var(--dsw-alias-label-primary); }
+
+body .qsc-drawer-heading button, body .qsc-open-files { display: inline-flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border: 0; color: inherit; padding: 5px; cursor: pointer; border-radius: 4px; }
+body .qsc-drawer-heading button { margin-left: auto; }
+body .qsc-drawer-heading button:hover, body .qsc-open-files:hover { background: var(--qsc-key); color: var(--qsc-accent); }
+body .qsc-drawer-tree { display: flex; position: relative; min-height: 0; min-width: 0; overflow: auto; flex: 1 1 auto; margin: 3px 2px; }
+body .qsc-drawer-tree [data-files-navigator] { background: transparent; }
+body .qsc-drawer-tree :is(.qsc-empty, .qsc-open-files) { margin: auto; color: var(--dsw-alias-label-secondary); font-size: 13px; }
+body .qsc-drawer-foot { border-top: 1px solid var(--qsc-hairline); height: 35px; white-space: nowrap; }
+body .qsc-drawer-foot svg { flex: none; color: var(--qsc-accent); }
+body .qsc-drawer-foot span { margin-left: auto; direction: rtl; unicode-bidi: plaintext; font: 11px/16px var(--ds-font-family-code, monospace); }
+body :is(.qsc-drawer, [data-files-page]) [data-files-entry] > div:has(> button[aria-current='true']) {
+  background: color-mix(in srgb, var(--qsc-accent) 13%, transparent); box-shadow: inset 2px 0 var(--qsc-accent); border-radius: 4px;
+}
+@container retro-tools (max-width: 214px) {
+  body [data-sidebar-right-guide]:has(.qsc-file-key) .qsc-file-key[data-sidebar-right-guide-entry] { line-height: 0; gap: 0; }
+  body [data-sidebar-right-guide]:has(.qsc-file-key) button [class*='_entryText'] { display: none; }
+  body [data-sidebar-right-guide] .qsc-file-key, body [data-sidebar-right-guide] [class*='_entryTitle'] { font-size: 0 !important; }
+  body [data-sidebar-right-guide] [class*='_entryTitle']::after { display: none; }
+  body [data-sidebar-right-guide] [data-sidebar-right-guide-entry='terminal'] [class$='_title'] { display: none; }
 }
 
-[data-sidebar-right-guide] div[data-sidebar-right-guide-entry] > button[class*='_main'] {
-  background: transparent !important;
-}
-
-@media (hover: hover) {
-  [data-sidebar-right-guide] :is([data-sidebar-right-guide-entry], button[class*='_entry']):hover {
-    background-color: var(--dsw-alias-interactive-bg-hover);
-  }
-}
-
-/* Pointer-local glow, clipped to the border only. The two mask layers punch
-   out the content box, leaving a 1px ring; the card's fill and text never get
-   washed by the radial gradient. JS only supplies the two pointer coordinates. */
-[data-sidebar-right-guide] :is([data-sidebar-right-guide-entry], button[class*='_entry'])::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  box-sizing: border-box;
-  padding: 1px;
-  border-radius: inherit;
-  background: radial-gradient(120px circle at var(--qsc-guide-x, 50%) var(--qsc-guide-y, 50%),
-    var(--qsc-pointer-core, rgb(143 211 164 / 95%)) 0%,
-    var(--qsc-pointer-mid, rgb(111 189 134 / 45%)) 38%,
-    transparent 72%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 140ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  [data-sidebar-right-guide] :is([data-sidebar-right-guide-entry], button[class*='_entry']):hover::before {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-sidebar-right-guide] :is([data-sidebar-right-guide-entry], button[class*='_entry']),
-  [data-sidebar-right-guide] :is([data-sidebar-right-guide-entry], button[class*='_entry'])::before {
-    transition: none;
-  }
-}
-
-/* dsh-remote publishes a second "工作区文件" door for its SSH explorer; the start
-   page keeps one files card, so that duplicate (and its capsule) stays off it. */
-[data-sidebar-right-guide] div:has(> [data-sidebar-right-guide-entry='dsh-remote/explorer']) {
-  display: none !important;
-}
-
-/* Navigation lives on ONE compact floating glass rail beside the
+/* Navigation lives on ONE compact floating instrument rail beside the
    column. The host's own panel and footer seats are re-laid out, so every
    button keeps its original behaviour. The rail is vertically centred and
    independent of the column's expanded/collapsed state; on Windows the host
@@ -1807,11 +1747,9 @@ div[class*='_root']:has(> div [data-sidebar-toggle])::before {
   transform: translateY(-50%);
   z-index: 39;
   box-sizing: border-box;
-  border: 0.5px solid var(--dsw-alias-border-l3);
-  border-radius: var(--dsw-radius-lg);
-  background: color-mix(in srgb, var(--dsw-specific-sidebar-fill) 90%, transparent);
-  backdrop-filter: blur(16px) saturate(120%);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+  border: 1px solid #d4b77d69; border-radius: 9px;
+  background: linear-gradient(165deg,var(--qsc-pine),var(--qsc-night) 80%);
+  box-shadow: 0 4px 12px var(--qsc-sheet-shadow);
   pointer-events: none;
 }
 
@@ -1829,7 +1767,7 @@ div[class*='_root']:has(> div [data-sidebar-toggle])::after {
   z-index: 41;
   box-sizing: border-box;
   padding: 1px;
-  border-radius: var(--dsw-radius-lg);
+  border-radius: 10px;
   background: radial-gradient(110px circle at var(--qsc-rail-x, 50%) var(--qsc-rail-y, 50%),
     var(--qsc-pointer-core, rgb(143 211 164 / 95%)) 0%,
     var(--qsc-pointer-mid, rgb(111 189 134 / 45%)) 38%,
@@ -1920,7 +1858,7 @@ div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [c
   margin: 0;
   padding: 0;
   border-inline: 0;
-  border-radius: var(--dsw-radius-md);
+  border-radius: 6px;
   opacity: 1 !important;
   visibility: visible !important;
 }
@@ -1966,11 +1904,6 @@ div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [c
   transition: color 120ms ease, background-color 120ms ease;
 }
 
-@media (hover: hover) {
-  div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelRow']:hover {
-    color: var(--qsc-accent, #6fbd86) !important;
-  }
-}
 
 div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelUnpin'] {
   display: none !important;
@@ -2054,10 +1987,10 @@ div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea']::
   position: absolute;
   left: 50%;
   top: 0;
-  width: 22px;
+  width: 18px;
   height: 1px;
   transform: translateX(-50%);
-  background: var(--dsw-alias-border-l2);
+  background: #efcc8b55;
 }
 
 /* Settings and the account row occupy one 36px column, centred inside the
@@ -2168,9 +2101,7 @@ div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] b
   box-shadow: none !important;
 }
 
-div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] button[class*='_trigger']:hover {
-  background: var(--dsw-alias-interactive-bg-hover) !important;
-}
+div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] button[class*='_trigger']:hover { background: #ffdc8d1c !important; }
 
 /* Keep the navigation visible throughout the wide-content fade; only the
    workspace tree itself fades away as the column collapses. */
@@ -2199,10 +2130,6 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
   transition: background 120ms ease, color 120ms ease;
 }
 
-.qsc-rail-action:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--qsc-accent, #6fbd86);
-}
 
 .qsc-rail-action:focus-visible {
   outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
@@ -2214,6 +2141,17 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
   height: 16px;
 }
 
+/* One continuous surface, with a locator only on the current panel. */
+div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelEntry'] { background: transparent; }
+div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelRow'],
+div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] button.qsc-rail-action { color: #e3e6db !important; background: transparent !important; box-shadow: none; }
+div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelRow']:hover,
+div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] button.qsc-rail-action:hover { color: #fff5d7 !important; background: #ffffff10 !important; }
+div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelRow']:is([aria-current='page'],[aria-expanded='true']) { color: #ffd48c !important; background: linear-gradient(#efc17c 0 0) left center / 2px 14px no-repeat !important; }
+div[class*='_root']:has(> div [data-sidebar-toggle]) nav[class*='_panelList'] [class*='_panelRow']:focus-visible,
+div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] button.qsc-rail-action:focus-visible,
+div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] button[class*='_trigger']:focus-visible { outline: 2px solid #ffdf97; outline-offset: -1px; }
+div[class*='_root']:has(> div [data-sidebar-toggle]) > div[class*='_footArea'] button[class*='_trigger'] [class*='avatar'] { box-shadow: 0 0 0 1px #d8af76aa !important; }
 `
 
     const scopeStore = createScopeStore()
@@ -2288,61 +2226,13 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
           }
         }, 'retro skeuomorphic: palette and canvas')
 
-        // Delegate from the document so React can mount/unmount the guide and
-        // its More card without observer bookkeeping. Only pointers already
-        // inside the guide do work; portaled menus and the rest of the app exit
-        // immediately. The custom properties are purely presentational.
-        ctx.effect(() => {
-          const cardSelector = "[data-sidebar-right-guide-entry], button[class*='_entry']"
-          // Same reasoning as the grid: pointermove outruns the compositor, so
-          // only the last position of a burst is written, once per frame.
-          let pending
-          let frame = 0
-          const flush = () => {
-            frame = 0
-            const next = pending
-            pending = undefined
-            if (!next) return
-            next.card.style.setProperty('--qsc-guide-x', `${next.x}px`)
-            next.card.style.setProperty('--qsc-guide-y', `${next.y}px`)
-          }
-          let activeCard
-          let activeRect
-          let lastTarget
-          const updatePointer = (event) => {
-            if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
-            const target = event.target
-            if (!(target instanceof Element)) return
-            // Moving inside one card resolves the same card every time, so the
-            // ancestor walks and the layout read are only worth doing when the
-            // pointer crosses into a different element.
-            if (target !== lastTarget || !activeCard?.isConnected) {
-              const guide = target.closest('[data-sidebar-right-guide]')
-              if (!guide) return
-              const card = target.closest(cardSelector)
-              if (!card || !guide.contains(card)) return
-              activeCard = card
-              activeRect = card.getBoundingClientRect()
-              lastTarget = target
-            }
-            pending = { card: activeCard, x: event.clientX - activeRect.left, y: event.clientY - activeRect.top }
-            if (!frame) frame = requestAnimationFrame(flush)
-          }
-          document.addEventListener('pointerover', updatePointer, { passive: true })
-          document.addEventListener('pointermove', updatePointer, { passive: true })
-          return () => {
-            document.removeEventListener('pointerover', updatePointer)
-            document.removeEventListener('pointermove', updatePointer)
-            if (frame) cancelAnimationFrame(frame)
-            pending = undefined
-            for (const card of document.querySelectorAll(`[data-sidebar-right-guide] :is(${cardSelector})`)) {
-              card.style.removeProperty('--qsc-guide-x')
-              card.style.removeProperty('--qsc-guide-y')
-            }
-          }
-        }, 'retro skeuomorphic: guide pointer border')
+        ctx.slots.inject('sidebar.right.tab.guide.entry', () => ctx.slots.register({
+          name: 'sidebar.right.tab.guide.entry',
+          key: '@deepseek-ai/dsh-client-ui-sidebar-files',
+          locale: LOCALE_NS,
+        }, DeskFiles))
 
-        // The glass rail is a pseudo-element, so it cannot own pointer events.
+        // The instrument rail is a pseudo-element, so it cannot own pointer events.
         // Reconstruct its viewport box from the fixed nav/footer seats (each is
         // six pixels inside the capsule) and hover only that exact rectangle.
         ctx.effect(() => {
@@ -2396,11 +2286,7 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
           }
         }, 'retro skeuomorphic: rail pointer border')
 
-        // The conversation lattice and files lattice both paint as background
-        // layers, so the pointer only moves a coordinate pair and flips a flag.
-        // The right pane's Start page runs the same idea over its dot grid.
-        // Exactly one element may hold a hover flag at a time, so every switch
-        // clears the previous holder before claiming the next.
+        // One graph-paper surface at a time, including the empty draft.
         //
         // Two things keep this cheap. The coordinates are non-inheriting
         // registered properties, so a move invalidates style for the element
@@ -2410,12 +2296,9 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
         // conversation dirties layout constantly, so reading it on every
         // pointermove was forcing a full relayout several times per frame.
         ctx.effect(() => {
-          const canvasSelector = "[data-conversation-content][data-content-phase='active'], [data-files-page], [data-sidebar-right-tab]:has([data-rw-explorer-toolbar])"
-          const dotSelector = "[data-sidebar-right-guide], [data-phase='hero']"
+          const canvasSelector = "[data-conversation-content]:is([data-content-phase='active'],[data-content-phase='hero'])"
           let activeCanvas
-          let activeDots
           let canvasRect
-          let dotsRect
           const clearCanvas = () => {
             if (!activeCanvas) return
             activeCanvas.removeAttribute('data-qsc-grid-hover')
@@ -2424,21 +2307,9 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             activeCanvas = undefined
             canvasRect = undefined
           }
-          const clearDots = () => {
-            if (!activeDots) return
-            activeDots.removeAttribute('data-qsc-dot-hover')
-            activeDots.style.removeProperty('--qsc-dot-x')
-            activeDots.style.removeProperty('--qsc-dot-y')
-            activeDots = undefined
-            dotsRect = undefined
-          }
-          const clear = () => {
-            clearCanvas()
-            clearDots()
-          }
+          const clear = clearCanvas
           const measure = () => {
             if (activeCanvas) canvasRect = activeCanvas.getBoundingClientRect()
-            if (activeDots) dotsRect = activeDots.getBoundingClientRect()
           }
 
           // One write per frame; only the last position of a burst matters.
@@ -2458,29 +2329,10 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             const target = event.target
             if (!(target instanceof Element)) { clear(); return }
 
-            const dots = target.closest(dotSelector)
-            const canvas = dots ? null : target.closest(canvasSelector)
-
-            if (dots) {
-              if (dots.matches("[data-phase='hero']") && !gridLightStore.getSnapshot()) { clear(); return }
-              clearCanvas()
-              if (dots !== activeDots) {
-                clearDots()
-                activeDots = dots
-                activeDots.setAttribute('data-qsc-dot-hover', 'true')
-                dotsRect = dots.getBoundingClientRect()
-              } else if (!dotsRect) dotsRect = dots.getBoundingClientRect()
-              activeDots.style.setProperty('--qsc-dot-x', `${event.clientX - dotsRect.left}px`)
-              activeDots.style.setProperty('--qsc-dot-y', `${event.clientY - dotsRect.top}px`)
-              return
-            }
-
+            if (gridLightStore.getSnapshot() !== 'glow') { clear(); return }
+            const canvas = target.closest(canvasSelector)
             if (!canvas) { clear(); return }
-            // The glow is optional: with it off the canvas never takes the hover
-            // attribute, so the six-layer hover background is never applied and
-            // the transcript layer is never re-rasterised by a pointer move.
-            if (!gridLightStore.getSnapshot()) { clear(); return }
-            clearDots()
+
             if (canvas !== activeCanvas) {
               // Clear the previous canvas before claiming this one: moving
               // straight from the conversation to the files pane must not leave
@@ -2499,14 +2351,13 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
           window.addEventListener('blur', clear)
           window.addEventListener('scroll', measure, { capture: true, passive: true })
           window.addEventListener('resize', measure, { passive: true })
-          // Turning the glow off while the pointer rests over the canvas must
-          // take the highlight away immediately, not on the next move.
-          const disposeLight = gridLightStore.subscribe(() => {
-            if (!gridLightStore.getSnapshot()) {
-              clearCanvas()
-              if (activeDots?.matches("[data-phase='hero']")) clearDots()
-            }
-          })
+          const syncCanvas = () => {
+            const mode = gridLightStore.getSnapshot()
+            document.documentElement.setAttribute('data-qsc-canvas', mode)
+            if (mode !== 'glow') clearCanvas()
+          }
+          syncCanvas()
+          const disposeLight = gridLightStore.subscribe(syncCanvas)
           return () => {
             document.removeEventListener('pointerover', updatePointer)
             document.removeEventListener('pointermove', updatePointer)
@@ -2515,6 +2366,7 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
             window.removeEventListener('scroll', measure, true)
             window.removeEventListener('resize', measure)
             disposeLight()
+            document.documentElement.removeAttribute('data-qsc-canvas')
             if (frame) cancelAnimationFrame(frame)
             pending = undefined
             clear()
@@ -2580,6 +2432,5 @@ div[class*='_root'][class*='_fading']:has(> div [data-sidebar-toggle]) [class*='
     }
   },
 })
-
 
 
