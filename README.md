@@ -4,7 +4,7 @@
 
 A retro skeuomorphic theme for the DeepSeek Harness Web GUI. It turns the workspace into a mountain observatory: a new session opens on an engraved celestial plate in a brass frame, the right panel becomes a workbench with a clock and a real file drawer, and navigation retracts into a slim floating instrument rail. Everyday conversation keeps the graph-paper grid and its pointer glow.
 
-Current release: **1.3.2** · License: [MIT](./LICENSE)
+Current release: **1.3.3** · License: [MIT](./LICENSE)
 
 ![Dark · Sage green · Mountain Observatory](./docs/screenshots/01-observatory-dark-sage.png)
 
@@ -31,6 +31,7 @@ Current release: **1.3.2** · License: [MIT](./LICENSE)
 
   The choice is remembered locally. A legacy "glow off" preference migrates to the static grid instead of hiding the grid as well.
 - **A new session becomes a sheet on the drafting desk.** An original observatory star-map plate sits inside a brass frame above layered paper and the composer, with a fine gold rule between them. The stars, ridges and telescope are drawn as inline vectors; no external image service is involved.
+- **A live conversation keeps the graph paper, with one restrained brass detail.** A small four-point brass star sits at the centre of the docked composer's upper edge, its fine rules fading toward either end and a warm glint held close to the rim. The star brightens when the composer has focus and settles when it leaves; the composer's dimensions and toolbar layout do not change. No transition is added when the system requests reduced motion.
 - **The right panel is a working desk.** A brass dial at the top shows local time and date. Below it are four doors — files, terminal, browser and more tools — followed by a file drawer built on the host's native file tree, with SSH access kept intact. It is a usable pane, not just a decorative card.
 - **The floating sidebar settles into a slim instrument rail.** A continuous dark enamel surface uses a fine gold line to mark the active pane, instead of giving every button a heavy shell. The rail remains available when the left workspace column is folded.
 - **Compass plaque and workbench clock answer each other.** The compass rose at the upper left turns gently on hover, and the plus on New Session is a lacquered brass keycap.

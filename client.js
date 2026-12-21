@@ -1395,6 +1395,26 @@ html[data-qsc-canvas='solid'] body [data-conversation-content][data-content-phas
   background-size: 100% 100%; background-position: 0 0; background-repeat: no-repeat;
 }
 
+/* A small brass north star on the docked card. Keep the host's overlay,
+   toolbar, focus ring and all text/attachment geometry intact. */
+body [data-content-phase='active'] [data-composer-seat] [data-composer-card] {
+  background-image: radial-gradient(ellipse 160px 38px at 50% 0,
+    color-mix(in srgb, var(--qsc-brass) 7%, transparent), transparent);
+}
+body [data-content-phase='active'] [data-composer-seat] [data-composer-card]::before {
+  content: ''; position: absolute; pointer-events: none;
+  inset: -6px 0 auto; width: min(224px, 90%); height: 13px; margin-inline: auto;
+  background: linear-gradient(90deg, transparent, var(--qsc-brass) 40% 60%, transparent);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 224 13'%3E%3Cpath d='M0 6h94v1H0zM130 6h94v1h-94zM112 0Q113 5.5 118.5 6.5Q113 7.5 112 13Q111 7.5 105.5 6.5Q111 5.5 112 0Z'/%3E%3Ccircle cx='99.5' cy='6.5' r='1.25'/%3E%3Ccircle cx='124.5' cy='6.5' r='1.25'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  opacity: .62;
+}
+body [data-content-phase='active'] [data-composer-seat] [data-composer-card]:focus-within::before {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body [data-content-phase='active'] [data-composer-seat] [data-composer-card]::before { transition: opacity 180ms ease; }
+}
+
 /* Neutral right surfaces leave the grid to the conversation. */
 body [data-files-page], body [data-sidebar-right-tab]:has([data-rw-explorer-toolbar]),
 body [data-sidebar-right-tab]:has([data-sidebar-terminal]) { background-color: var(--qsc-drawer); }
