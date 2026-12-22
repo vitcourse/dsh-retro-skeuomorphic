@@ -259,6 +259,7 @@ window.__ModuleLoader__.load({
       for (const item of Array.isArray(items) ? items : []) {
         const groupRemote = isRemoteWorkspace(item)
         const key = `workspace:${item.workspaceId}`
+        if (groupRemote) rules.push(`[data-row-key="${CSS.escape(key)}"] { --qsc-remote: 'SSH'; }`)
         if (filtered && groupRemote !== remoteScope) hideGroup(key)
         // Side cleanup: a Session whose own cwd sits on the other side never
         // renders in this group, whichever scope is active.
@@ -308,7 +309,7 @@ window.__ModuleLoader__.load({
       React.createElement('circle', { cx: 4.35, cy: 11.5, r: 0.7, fill: 'currentColor', stroke: 'none' }))
     }
 
-    function ScopeButton({ active, label, onClick, children }) {
+    function ScopeButton({ active, label, text, onClick, children }) {
       return React.createElement('button', {
         type: 'button',
         className: 'qsc-scope-button',
@@ -317,7 +318,7 @@ window.__ModuleLoader__.load({
         title: label,
         'aria-label': label,
         onClick,
-      }, children)
+      }, children, React.createElement('span', null, text))
     }
 
     function SunGlyph() {
@@ -462,12 +463,12 @@ window.__ModuleLoader__.load({
             'aria-label': t('scope.label'),
           },
           React.createElement(ScopeButton, {
-            active: scope === 'local',
+            active: scope === 'local', text: t('scope.local'),
             label: `${t('scope.local')} (${localCount})`,
             onClick: () => { toggle('local') },
           }, React.createElement(MonitorGlyph)),
           React.createElement(ScopeButton, {
-            active: scope === 'remote',
+            active: scope === 'remote', text: 'SSH',
             label: `${t('scope.remote')} (${remoteCount})`,
             onClick: () => { toggle('remote') },
           }, React.createElement(ServerGlyph))),
@@ -550,7 +551,7 @@ window.__ModuleLoader__.load({
      * theme-bearing light values, while the dark values carry the dark design.
      */
     const TOKENS = {
-      '--dsw-alias-bg-base': { light: 'var(--dsw-static-neutral-bluish-00)', dark: '#191b1a' },
+      '--dsw-alias-bg-base': { light: 'var(--dsw-static-neutral-bluish-00)', dark: '#131919' },
       '--dsw-alias-bg-skeleton': { light: 'rgba(0, 0, 0, 0.04)', dark: 'rgb(255 255 255 / 6%)' },
       '--dsw-alias-bg-document-preview': { light: 'var(--dsw-static-neutral-bluish-100)', dark: '#161817' },
       '--dsw-alias-label-document-preview': { light: 'var(--dsw-static-neutral-bluish-700)', dark: '#c9d0ca' },
@@ -564,7 +565,7 @@ window.__ModuleLoader__.load({
       '--dsw-alias-bg-overlay': { light: 'var(--dsw-static-neutral-bluish-150)', dark: '#242624' },
       '--dsw-alias-bg-mask-drop': { light: 'rgba(255, 255, 255, 0.7)', dark: 'rgba(24, 28, 25, 0.7)' },
       '--dsw-alias-bg-mask-photo': { light: 'rgba(0, 0, 0, 0.88)', dark: 'rgba(0, 0, 0, 0.88)' },
-      '--dsw-alias-bg-module-platform': { light: 'var(--dsw-static-neutral-bluish-60)', dark: '#242624' },
+      '--dsw-alias-bg-module-platform': { light: 'var(--dsw-static-neutral-bluish-60)', dark: '#1d2423' },
       '--dsw-alias-bg-multi-select': { light: 'var(--dsw-static-neutral-bluish-60)', dark: '#242624' },
       '--dsw-alias-bg-mask-1': { light: 'rgba(0, 0, 0, 0.24)', dark: 'rgba(0, 0, 0, 0.5)' },
       '--dsw-alias-bg-mask-2': { light: 'rgba(0, 0, 0, 0.12)', dark: 'rgba(0, 0, 0, 0.2)' },
@@ -712,11 +713,11 @@ window.__ModuleLoader__.load({
       },
       '--dsw-specific-file-upload-track': { light: 'rgba(0, 0, 0, 0.08)', dark: 'rgb(0 0 0 / 20%)' },
       '--dsw-specific-guide-hero': { light: 'var(--dsw-static-neutral-200)', dark: '#4d9c61' },
-      '--dsw-specific-input-major': { light: 'var(--dsw-static-neutral-bluish-00)', dark: '#212422' },
+      '--dsw-specific-input-major': { light: 'var(--dsw-static-neutral-bluish-00)', dark: '#232c2a' },
       '--dsw-specific-login-input': { light: 'var(--dsw-static-neutral-bluish-50)', dark: '#171a18' },
       '--dsw-specific-menu': { light: 'var(--dsw-menu-surface-fill)', dark: 'rgb(33 36 34 / 97%)' },
       '--dsw-specific-selector': { light: 'var(--dsw-static-neutral-bluish-60)', dark: '#242624' },
-      '--dsw-specific-sidebar-fill': { light: 'var(--dsw-static-neutral-bluish-50)', dark: '#242624' },
+      '--dsw-specific-sidebar-fill': { light: 'var(--dsw-static-neutral-bluish-50)', dark: '#1d2423' },
       '--dsw-specific-sidebar-nav-item-active': { light: 'var(--dsw-static-neutral-bluish-100)', dark: 'rgb(77 156 97 / 13%)' },
       '--dsw-specific-sidebar-nav-item-active-accent': { light: 'var(--dsw-static-deepseek-100)', dark: 'rgb(77 156 97 / 18%)' },
       '--dsw-specific-sidebar-right-flash': { light: 'var(--dsw-alias-brand-primary-new-colorprimary-new-color)', dark: '#8fd3a4' },
@@ -814,12 +815,11 @@ window.__ModuleLoader__.load({
       name, { light: LIGHT_ACCENTS.sage[name] ?? modes.light, dark: modes.dark },
     ]))
 
-    /** Velvet-violet counterpart: preserve the sage theme's neutral charcoal
-     * canvas, grey text, menus and scrollbars. Only chromatic green accents and
-     * visibly green surfaces are replaced, using muted grey-violet values.
-     * Neutral light values stay stock; LIGHT_ACCENTS supplies violet's matching
-     * light accents without changing that neutral hierarchy. */
+    /** Balance the charcoal canvas and key surfaces with the ink of each print. */
     const VIOLET_REPLACEMENTS = {
+      '#131919': '#17161d', '#1d2423': '#22212a', '#232c2a': '#292633',
+      '#1e211f': '#211f29', '#242624': '#292631', '#2a2d2b': '#34303d',
+      '#aab4ac': '#c3bdce', '#8b958e': '#a59eb3', '#e9eeea': '#f0eaf4',
       '#2d4335': '#3a273f', '#1f3124': '#342839', '#17251b': '#251b29',
       '#2e4c3a': '#3a273f', '#26302a': '#2d2731', '#2f3b33': '#382f3d',
       '#4d9c61': '#96789f', '#5caf70': '#a88bb1', '#6fbd86': '#b39bbd',
@@ -839,8 +839,8 @@ window.__ModuleLoader__.load({
     // An original two-ink landscape. Generate it once per palette, not per render.
     function observatory(violet) {
       const [ink, shade, pine, lake, air, dawn] = violet
-        ? ['#170f24', '#2c1b3e', '#483059', '#805580', '#c9959b', '#f7bd88']
-        : ['#071e23', '#0e3235', '#1e4b48', '#48766b', '#97ac83', '#f7c47c']
+        ? ['#120f23', '#261b3e', '#483059', '#805580', '#df9394', '#f7bd88']
+        : ['#081922', '#0e3235', '#1e4b48', '#48766b', '#aabc93', '#f7c47c']
       const gold = '#f3ca85'
       const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
       let seed = 1973
@@ -924,7 +924,24 @@ window.__ModuleLoader__.load({
       return `url("data:image/svg+xml,${encodeURIComponent(drawing)}")`
     }
 
-    // Isolated from the navigator: ticking the clock never refreshes the tree.
+    // Mean synodic approximation, not an ephemeris. No network or location needed.
+    function moonPhase(now, zh) {
+      const cycles = (now.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / (86400000 * 29.530588853)
+      const fraction = cycles - Math.floor(cycles)
+      const cos = Math.cos(fraction * 2 * Math.PI)
+      const waxing = fraction < .5
+      const light = Math.round((1 - cos) * 50)
+      const index = Math.round(fraction * 8) % 8
+      const names = zh ? ['新月','蛾眉月','上弦月','盈凸月','满月','亏凸月','下弦月','残月']
+        : ['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent']
+      const label = `${names[index]} · ${zh ? `亮面约 ${light}%` : `~${light}% illuminated`}`
+      const limb = waxing ? 1 : 0
+      const edge = cos < 0 ? limb : 1 - limb
+      const path = `M0 -17A17 17 0 0 ${limb} 0 17A${(17*Math.abs(cos)).toFixed(3)} 17 0 0 ${edge} 0 -17Z`
+      return { path, label }
+    }
+
+    // Only the almanac ticks. Its neighbouring navigator never re-renders on a timer.
     function StationClock({ t }) {
       const h = React.createElement
       const [now, setNow] = React.useState(() => new Date())
@@ -947,18 +964,49 @@ window.__ModuleLoader__.load({
       const hr = now.getHours(), min = now.getMinutes()
       const time = `${pad(hr)}:${pad(min)}`
       const date = now.toLocaleDateString(t('station.locale') === 'zh-CN' ? 'zh-CN' : 'en-US', { month: 'short', day: 'numeric', weekday: 'short' })
-      return h('div', { className: 'qsc-station' },
-        h('div', { className: 'qsc-dial', 'aria-hidden': true },
-          h('i', { style: { transform: `rotate(${hr * 30 + min / 2}deg)` } }),
-          h('i', { style: { transform: `rotate(${min * 6}deg)` } })),
+      const moon = moonPhase(now, t('station.locale') === 'zh-CN')
+      return h('div', { className: 'qsc-station', role: 'group', 'aria-label': t('station.title') },
         h('div', { className: 'qsc-almanac' },
-          h('strong', null, t('station.title')), h('span', null, date)),
-        h('time', { dateTime: time, title: t('station.time') }, time))
+          h('time', { dateTime: time, title: t('station.time') }, time), h('span', null, date)),
+        h('div', { className: 'qsc-moon', role: 'img', title: moon.label, 'aria-label': moon.label },
+          h('svg', { viewBox: '-50 -38 100 76', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: .7 },
+            h('circle', { r: 36, opacity: .32 }),
+            h('circle', { r: 31, strokeWidth: 4, strokeDasharray: '.6 3.458', opacity: .68 }),
+            h('circle', { r: 26, opacity: .8 }),
+            h('path', { d: 'M-48 0h23M25 0h23M0-38v13M0 25v13' }),
+            h('circle', { r: 17, fill: '#121522' }),
+            h('path', { d: moon.path, fill: '#ffe3a9', stroke: 'none' }),
+            h('path', { d: 'M-39-24l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM38 14l1 4 4 1-4 1-1 4-1-4-4-1 4-1z', fill: 'currentColor' }))))
     }
 
     function DeskFiles({ title, kind, sessionId, useSessions, useTabInfo, renderFactorySlot, t }) {
       const h = React.createElement
       const { panel, tab } = useTabInfo()
+      const keyRef = React.useRef(null)
+      React.useLayoutEffect(() => {
+        const guide = keyRef.current?.closest('[data-sidebar-right-guide]')
+        if (!guide) return
+        // Count visible entry cells only; the native remote explorer is folded into Files.
+        const layout = () => {
+          const cells = [...guide.children].filter(el => el.matches('[class*="_entryCell"],[class*="_moreAnchor"]') && getComputedStyle(el).display !== 'none')
+          const n = Math.max(1, cells.length)
+          const max = Math.max(1, Math.floor((guide.clientWidth - 16) / 82))
+          const rows = Math.ceil(n / max)
+          guide.style.setProperty('--qsc-cols', Math.ceil(n / rows))
+          guide.style.setProperty('--qsc-rows', rows)
+        }
+        const size = new ResizeObserver(layout)
+        const list = new MutationObserver(layout)
+        size.observe(guide)
+        list.observe(guide, { childList: true })
+        layout()
+        return () => {
+          size.disconnect()
+          list.disconnect()
+          guide.style.removeProperty('--qsc-cols')
+          guide.style.removeProperty('--qsc-rows')
+        }
+      }, [])
       const cwd = useSessions(state => state.projectionsBySession?.[sessionId]?.values?.workingDirectory
         ?? state.byId?.[sessionId]?.projectionValues?.workingDirectory ?? state.byId?.[sessionId]?.cwd)
       const remote = isRemotePath(cwd)
@@ -981,7 +1029,7 @@ window.__ModuleLoader__.load({
         : renderFactorySlot('sidebar.files.navigator', { useTabInfo, page: true, onOpen }, { fallback: openFiles })
       return h(React.Fragment, null,
         tab.visible !== false && h(StationClock, { t }),
-        h('button', { type: 'button', 'data-sidebar-right-guide-entry': kind, className: 'qsc-file-key',
+        h('button', { type: 'button', 'data-sidebar-right-guide-entry': kind, ref: keyRef, className: 'qsc-file-key',
           title, 'aria-label': title, onClick: full },
           icon('M2 19V5q0-1 1-1h6l2.5 3H21q1 0 1 1v11q0 1-1 1H3q-1 0-1-1M2 10h20'), t('desk.files')),
         h('div', { className: 'qsc-drawer' },
@@ -991,7 +1039,7 @@ window.__ModuleLoader__.load({
               icon('M4 5h7M4 5v7M20 19h-7m7 0v-7M4 5l6 6m10 8-6-6', 15))),
           h('div', { className: 'qsc-drawer-tree' }, tree),
           cwd && h('div', { className: 'qsc-drawer-foot' },
-            icon('M2 4h20v13H2zM8 21h8M12 17v4', 14), remote ? t('scope.remote') : t('scope.local'),
+            icon(remote ? 'M3 4h18v6H3zM3 14h18v6H3zM6 7h1M6 17h1' : 'M2 4h20v13H2zM8 21h8M12 17v4', 14), remote ? t('scope.remote') : t('scope.local'),
             h('span', { title: cwd }, cwd))))
     }
 
@@ -1006,20 +1054,60 @@ window.__ModuleLoader__.load({
   <circle r="3.5" fill="#bb8038" stroke="#422815"/><circle r="1.5" fill="#fff4c1"/>
 </svg>`)
 
+    // Fixed-size engraved vignettes stay anchored to the right, independent of the digits.
+    const plate = art => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="180" height="82" viewBox="0 0 180 82">${art}</svg>`)}")`
+    const dawnPlate = plate(`
+<defs>
+  <linearGradient id="disc" x2="0" y2="1"><stop stop-color="#ffda79"/><stop offset="1" stop-color="#e48035"/></linearGradient>
+  <g id="ray"><path d="M0 -21V-39M2.8 -21l1.1 -8"/><path fill="#b9742f" stroke="none" d="M0-24l1-4-1-6-1 6z"/></g>
+</defs>
+<g transform="translate(118 38)" stroke="#af6825" fill="none" stroke-width=".65">
+  ${Array.from({ length: 24 }, (_,i) => `<use href="#ray" transform="rotate(${i*15})"/>`).join('')}
+  <circle r="18" fill="url(#disc)"/><circle r="20"/><circle r="32" opacity=".58" stroke-dasharray="1 3"/>
+</g>
+<g fill="#fff9e6" stroke="#b87d43" stroke-width=".85" stroke-linejoin="round">
+  <path d="M0 46h48q2-7 10-6c6-15 20-15 26-3q7-2 12 5 9-2 13 5h21l5 2H0M10 53h71m5 0h11m-29 4h45"/>
+  <path d="M128 31h17q1-6 9-5c4-12 19-12 23-1l6-2v11h-49zM147 38h30"/>
+  <path d="M85 63h24q4-6 11-5 5-9 16-7 7-14 18-3 6-3 12 6h16v11H85m17 4h53m4 0h9"/>
+</g>
+<g fill="none" stroke="#9c5f28" stroke-width="1.2"><path d="M33 22q5-2 9 2 2-6 8-6m6 9q4-2 7 1 1-4 5-5"/></g>`)
+    const mistPlate = plate(`
+<defs>
+  <pattern id="striations" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0v3" stroke="#394348" stroke-width=".7"/></pattern>
+  <path id="ridge" d="M0 54L32 40 45 45 74 22 82 29 90 26 101 34 125 11 141 29 147 26 155 35 181 21V67H0Z"/>
+  <path id="fir" d="M0 0l-3 9 2-1-4 8 3-1-5 9 6-2v5h2v-5l6 2-5-9 3 1-4-8 2 1Z"/>
+</defs>
+<circle cx="94" cy="27" r="14" fill="#fffae9"/>
+<path d="M0 35l32-9 18 5 28-19 28 24 46-22 28 10v44H0Z" fill="#b4b7b4" opacity=".7"/>
+<use href="#ridge" fill="#899399"/><use href="#ridge" fill="url(#striations)" opacity=".7"/>
+<path d="M125 11l-19 20 14-8-2 9 8-11 4 4-1-5 8 5ZM74 22L57 38l15-9-3 7 8-9 5 2Z" fill="#f4f3ea"/>
+<path d="M12 44l46-4 23-3 43 4-59 3 27 2 32-1 56-5v25H0Z" fill="#f3f0e8" opacity=".8"/>
+<path d="M0 54l52-9 15 6 19-2 15 4 38-17 14 4 28-11v35H0Z" fill="#69787b"/>
+<path d="M0 52l75 3 75-8-43 8 73-1v29H0Z" fill="#e2e2dc"/>
+<path d="M12 68h67m6 0h21m-46 4h78m-42-9h72m-58-4h58m-91 18h58" stroke="#848d8a" stroke-width=".8"/>
+<g fill="#354448"><path d="M0 53l54 7 36 4-27 2-63-2zM96 81l19-5 21-8 11-2-12-3 21-6 25-10v36H96Z"/>
+  ${[16,28,20,32,23,28,39,24,46].map((h,i)=>`<use href="#fir" transform="translate(${133+i*6} ${66-i*1.55-h}) scale(${h/26})"/>`).join('')}
+</g>
+<path d="M52 16q4-2 7 1 2-5 6-5m-24 10q4-1 6 2 2-4 6-4" stroke="#40484b" fill="none"/>`)
+    const nightPlate = plate(`
+<g transform="translate(-112 0) scale(.95)"><g fill="none" stroke="#f2cf91" stroke-width=".65" opacity=".38"><path d="M54 110Q183 -32 316 16M119 -5Q238 98 310 53" stroke-dasharray="2 4"/><path d="M106 24L139 35 166 15 188 23M138 65L161 52 174 61 194 58 203 76"/></g>
+<g fill="#ffdc99"><circle cx="106" cy="24" r="1.2"/><circle cx="139" cy="35" r="1.2"/><circle cx="166" cy="15" r="1.2"/><circle cx="188" cy="23" r="1.2"/><circle cx="138" cy="65" r="1.2"/><circle cx="161" cy="52" r="1.2"/><circle cx="174" cy="61" r="1.2"/><circle cx="194" cy="58" r="1.2"/><circle cx="203" cy="76" r="1.2"/><path d="M139 30l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+  ${Array.from({ length: 62 }, (_, i) => `<circle cx="${92 + i * 37 % 204}" cy="${(i * 53 + i * i) % 89}" r="${i % 3 ? .55 : .88}" opacity=".62"/>`).join('')}
+</g></g>
+    `)
+
     // Shared palette and surfaces; native editor, code and terminal fonts remain under host control.
     const STYLES = `
 html body {
-  --dsw-font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", serif !important;
-  font-family: "Times New Roman", "Noto Serif SC", "Source Han Serif SC", "Source Han Serif CN", "Songti SC", "STSong", "SimSun", serif !important;
-  /* One deliberately squared-off R6 system for every rectangular UI surface.
-     Intentional circles (avatars, status dots) and slim state bars stay round. */
-  --dsw-radius-xs: 6px;
-  --dsw-radius-sm: 6px;
-  --dsw-radius-md: 6px;
-  --dsw-radius-lg: 6px;
-  --dsw-radius-xl: 6px;
-  --dsw-radius-panel: 6px;
+  --qsc-serif: Georgia, "Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif;
+  --dsw-font-family: var(--qsc-serif) !important;
+  font-family: var(--qsc-serif) !important;
+  font-variant-numeric: lining-nums;
+  --dsw-radius-xs: 3px; --dsw-radius-sm: 4px; --dsw-radius-md: 5px;
+  --dsw-radius-lg: 6px; --dsw-radius-xl: 7px; --dsw-radius-panel: 6px;
 }
+body [data-row-key], body .qsc-drawer-tree { font-weight: 500; }
+body [data-row-key] [class$="_time"] { font-variant-numeric: tabular-nums lining-nums; }
 
 html:has(body[data-ds-dark-theme]) { background-color: #141615; }
 html:has(body:not([data-ds-dark-theme])) { background-color: #f4f5f4; }
@@ -1037,8 +1125,8 @@ html[data-retro-accent='violet'] body[data-ds-dark-theme] {
   --qsc-elevation: rgb(117 96 123 / 18%);
   --qsc-pointer-core: rgb(203 184 217 / 95%);
   --qsc-pointer-mid: rgb(179 155 189 / 46%);
-  --qsc-grid-line: rgb(112 98 120 / 26%);
-  --qsc-grid-lit: rgb(190 170 202 / 15%);
+  --qsc-grid-line: rgb(112 98 120 / 10%);
+  --qsc-grid-lit: rgb(190 170 202 / 10%);
 }
 
 /* Light schemes share the same white / pale-grey canvas. Accent colors are
@@ -1051,10 +1139,9 @@ body:not([data-ds-dark-theme]) {
   --qsc-elevation: rgb(98 125 106 / 14%);
   --qsc-pointer-core: rgb(63 133 82 / 88%);
   --qsc-pointer-mid: rgb(77 156 97 / 38%);
-  /* Light sage grid: the same two measured steps as the light violet set
-     (rest 1.27:1, pointer-lit 1.72:1 on white), differing only in hue. */
-  --qsc-grid-line: rgb(146 166 152 / 28%);
-  --qsc-grid-lit: rgb(96 132 106 / 30%);
+  /* Thin paper ruling stays behind the text; the pointer reveals a second ink. */
+  --qsc-grid-line: rgb(146 166 152 / 14%);
+  --qsc-grid-lit: rgb(96 132 106 / 14%);
   --dsw-elevation-stroke-color: var(--qsc-elevation);
   --dsw-focus-ring-color: var(--qsc-accent, #3d8050);
 }
@@ -1066,23 +1153,18 @@ html[data-retro-accent='violet'] body:not([data-ds-dark-theme]) {
   --qsc-elevation: rgb(113 81 115 / 12%);
   --qsc-pointer-core: rgb(113 81 115 / 88%);
   --qsc-pointer-mid: rgb(150 120 159 / 38%);
-  --qsc-grid-line: rgb(148 138 152 / 26%);
-  --qsc-grid-lit: rgb(120 104 128 / 26%);
+  --qsc-grid-line: rgb(148 138 152 / 14%);
+  --qsc-grid-lit: rgb(120 104 128 / 14%);
 }
-/* Mist keeps the light layout but the lattice and dots need a stronger ink: the
-   same values that read at 1.27:1 over white only reach 1.17:1 over #d7d7d7, so
-   the grid visibly fades on the dimmer base. Darkening the LATTICE rather than
-   the base is the better lever — text contrast is untouched, and the surface
-   still reads as a light scheme. Measured on #d7d7d7: resting 1.52:1 and
-   pointer-lit 2.07:1 for sage, 1.55:1 / 2.30:1 for violet. */
+/* A cooler ruling on the grey parchment. */
 html[data-retro-scheme='mist'] body:not([data-ds-dark-theme]) {
-  --qsc-grid-line: rgb(88 110 96 / 36%);
-  --qsc-grid-lit: rgb(64 96 74 / 30%);
+  --qsc-grid-line: rgb(88 110 96 / 13%);
+  --qsc-grid-lit: rgb(64 96 74 / 16%);
 }
 
 html[data-retro-scheme='mist'][data-retro-accent='violet'] body:not([data-ds-dark-theme]) {
-  --qsc-grid-line: rgb(100 88 106 / 34%);
-  --qsc-grid-lit: rgb(74 62 80 / 30%);
+  --qsc-grid-line: rgb(100 88 106 / 13%);
+  --qsc-grid-lit: rgb(74 62 80 / 16%);
 }
 
 /* Two staggered grain pitches break up the horizontal brush marks.
@@ -1145,11 +1227,9 @@ body[data-ds-dark-theme] {
   --qsc-elevation: rgb(126 156 137 / 18%);
   --qsc-pointer-core: rgb(143 211 164 / 95%);
   --qsc-pointer-mid: rgb(111 189 134 / 45%);
-  /* Grid picks up the sage family under the green accent: the same measured
-     steps as the violet set (rest 1.28:1, pointer-lit 1.73:1 on the charcoal
-     canvas), so switching accents changes hue without changing contrast. */
-  --qsc-grid-line: rgb(98 124 106 / 22%);
-  --qsc-grid-lit: rgb(150 186 162 / 15%);
+  /* Leave more negative space around dense transcripts. */
+  --qsc-grid-line: rgb(98 124 106 / 9%);
+  --qsc-grid-lit: rgb(150 186 162 / 10%);
   --dsw-elevation-stroke-color: var(--qsc-elevation);
   --dsw-focus-ring-color: var(--qsc-accent, #6fbd86);
 }
@@ -1162,10 +1242,10 @@ body {
   --qsc-sheet-shadow: rgb(46 34 18 / 17%); --qsc-brass: #94642f;
   --qsc-keycap: linear-gradient(#fff1,transparent 67%,#190e0108),var(--qsc-sheet);
   --qsc-key-depth: inset 0 1px #fff3,0 2px 0 var(--qsc-hairline),0 3px 3px #12080521;
-  --qsc-heading: '新会话'; --qsc-night: #103434; --qsc-pine: #1e4b48;
+  --qsc-heading: '新会话'; --qsc-night: #102d30; --qsc-pine: #255651;
   --qsc-metal: linear-gradient(95deg,#95663c,#f7dca2 12%,#c29153 34%,#ffecb7 54%,#bd8341 76%,#eecd8d 92%,#936334);
 }
-html[data-retro-accent='violet'] body { --qsc-night: #2c1b3e; --qsc-pine: #50335d; }
+html[data-retro-accent='violet'] body { --qsc-night: #251c39; --qsc-pine: #513b64; }
 body[data-ds-dark-theme] {
   --qsc-sheet: var(--dsw-specific-input-major, var(--dsw-alias-bg-base)); --qsc-brass: #e0bd85;
   --qsc-drawer: color-mix(in srgb, var(--dsw-alias-bg-base) 93%, var(--qsc-pine));
@@ -1177,8 +1257,8 @@ body [data-content-phase='hero'] [data-composer-seat] { container: retro-draft /
 body [data-content-phase='hero'] [class*='_composerHero'] {
   position: relative; box-sizing: border-box; --qsc-inset: 20px;
   --dsh-composer-side-clearance: 0px; --dsh-composer-card-max-width: 100%;
-  width: min(790px, calc(100% - 68px)); gap: 0; margin-inline: auto; padding: 0 8px 7px;
-  border: 1px solid var(--qsc-hairline); border-radius: 12px 12px 8px 8px;
+  width: min(832px, calc(100% - 68px)); gap: 0; margin-inline: auto; padding: 0 8px 7px;
+  border: 1px solid var(--qsc-hairline); border-radius: 7px;
   background: var(--qsc-sheet);
   box-shadow: inset 0 1px rgb(255 255 255 / 8%),
     0 8px 0 -4px var(--qsc-sheet), 0 8px 0 -3px var(--qsc-hairline),
@@ -1192,31 +1272,31 @@ body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([cl
   display: flex; position: relative; flex: none; box-sizing: border-box; height: auto; aspect-ratio: 800/192;
   align-self: stretch; justify-content: flex-start; margin: -1px -9px 0; padding: 0; overflow: hidden;
   background: var(--qsc-landscape) center / 100% 100% no-repeat var(--qsc-night);
-  border-radius: 11px 11px 0 0; color: #ffefce; box-shadow: inset 0 3px 14px #09070144;
+  border-radius: 6px 6px 0 0; color: #ffefce; box-shadow: inset 0 3px 14px #09070144;
 }
 html[data-retro-accent='violet'] body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) { --qsc-landscape: ${observatory(true)}; }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge'])::before {
   content: ''; position: absolute; inset: 8px; pointer-events: none; border-radius: 5px 5px 0 0;
-  border: 1px solid #f6d29393; outline: 1px solid #f6d29347; outline-offset: 2px;
+  border: 1px solid #f6d29385;
 }
-body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge'])::after { content: ''; position: absolute; inset: auto 0 0; height: 3px; background: var(--qsc-metal); }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge'])::after { content: ''; position: absolute; inset: auto 0 0; height: 2px; background: var(--qsc-metal); }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack'] {
   position: relative; display: flex; flex-direction: column; gap: 0; align-items: flex-start;
   width: auto; margin-left: 6%; text-shadow: 0 2px 6px #0005; pointer-events: none;
 }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::before {
-  content: 'DEEPSEEK  HARNESS'; white-space: pre; color: #f0ce94;
-  font: 600 clamp(9px,1.38cqi,12px)/1.4 Georgia, serif; letter-spacing: .18em;
+  content: 'MOUNTAIN  OBSERVATORY'; white-space: pre; color: #f0ce94;
+  font: 500 clamp(9px,1.15cqi,10px)/1.4 Georgia,serif; letter-spacing: .19em;
 }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline'] { display: block; font: inherit; color: inherit; }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline'] > * { position:absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_headline']::before {
   content: var(--qsc-heading); display: block; white-space: nowrap; margin: .14em 0 .22em;
-  font: 500 clamp(22px,4.8cqi,41px)/1.22 Georgia, var(--dsw-font-family); letter-spacing: -.02em;
+  font: 500 clamp(22px,4.8cqi,41px)/1.22 var(--qsc-serif); letter-spacing: -.02em;
 }
-body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']):lang(zh) [class*='_headline']::before { font-weight: 600; letter-spacing: .18em; font-size: clamp(25px,5.1cqi,44px); }
+body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']):lang(zh) [class*='_headline']::before { font-weight: 600; letter-spacing: .15em; font-size: clamp(25px,5.1cqi,46px); }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) > [class*='_stack']::after {
-  content: '✦'; color: #f1c885; width: clamp(96px,19cqi,168px); font: 16px/16px Georgia,serif; text-align: center;
+  content: '✦'; color: #f1c885; width: clamp(96px,17cqi,148px); font: 16px/16px Georgia,serif; text-align: center;
   background: linear-gradient(to right,#e5be7999 42%,transparent 42% 58%,#e5be7999 58%) center / 100% 1px no-repeat;
 }
 body [data-content-phase='hero'] [class*='_composerHero'] > :first-child:has([class*='_previewBadge']) [class*='_body'] { position: absolute; height: 0; width: 0; }
@@ -1321,13 +1401,11 @@ body [data-conversation-content]:is([data-content-phase='active'], [data-content
       color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 0%,
       transparent 16%, transparent 84%,
       color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px);
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 24px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 24px);
+  background-size: 100% 100%, 24px 24px, 24px 24px;
   background-repeat: no-repeat, repeat, repeat;
-  /* Anchored to the bottom edge of the pane, which both panes share: the two
-     lattices stay in phase where they meet, so the conversation column and the
-     files pane read as one continuous sheet instead of two separate grids. */
+  /* Keep the bottom of the composer and the transcript on the same ruling. */
   background-position: 0 100%, 0 100%, 0 100%;
 }
 
@@ -1339,8 +1417,8 @@ body [data-conversation-content]:is([data-content-phase='active'], [data-content
       transparent 16%, transparent 84%,
       color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
     /* 2. resting lattice, above the pointer mask */
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 24px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 24px),
     /* 3. pointer mask: clear inside the circle, canvas outside it */
     radial-gradient(circle 150px at var(--qsc-grid-x, 50%) var(--qsc-grid-y, 40%),
       transparent 0%, transparent 26%,
@@ -1348,9 +1426,9 @@ body [data-conversation-content]:is([data-content-phase='active'], [data-content
       color-mix(in srgb, var(--dsw-alias-bg-base) 88%, transparent) 74%,
       var(--dsw-alias-bg-base) 92%),
     /* 4. brighter lattice, visible only through the clear centre above */
-    linear-gradient(to right, var(--qsc-grid-lit) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-lit) 0 1px, transparent 1px 14.4px);
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px, 100% 100%, 14.4px 14.4px, 14.4px 14.4px;
+    linear-gradient(to right, var(--qsc-grid-lit) 0 1px, transparent 1px 24px),
+    linear-gradient(to bottom, var(--qsc-grid-lit) 0 1px, transparent 1px 24px);
+  background-size: 100% 100%, 24px 24px, 24px 24px, 100% 100%, 24px 24px, 24px 24px;
   background-repeat: no-repeat, repeat, repeat, no-repeat, repeat, repeat;
 }
 
@@ -1375,14 +1453,14 @@ body [data-conversation-content][data-content-phase='active'] [data-composer-sea
     linear-gradient(180deg,
       transparent 0%,
       color-mix(in srgb, var(--dsw-alias-bg-base) 70%, transparent) 100%),
-    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
-    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 14.4px),
+    linear-gradient(to right, var(--qsc-grid-line) 0 1px, transparent 1px 24px),
+    linear-gradient(to bottom, var(--qsc-grid-line) 0 1px, transparent 1px 24px),
     linear-gradient(
       180deg,
       color-mix(in srgb, var(--dsw-alias-bg-base) 0%, transparent) 0px,
       var(--dsw-alias-bg-base) 36px
     );
-  background-size: 100% 100%, 14.4px 14.4px, 14.4px 14.4px, 100% 100%;
+  background-size: 100% 100%, 24px 24px, 24px 24px, 100% 100%;
   background-position: 0 100%, 0 100%, 0 100%, 0 0;
   background-repeat: no-repeat, repeat, repeat, no-repeat;
 }
@@ -1398,12 +1476,16 @@ html[data-qsc-canvas='solid'] body [data-conversation-content][data-content-phas
 /* A small brass north star on the docked card. Keep the host's overlay,
    toolbar, focus ring and all text/attachment geometry intact. */
 body [data-content-phase='active'] [data-composer-seat] [data-composer-card] {
-  background-image: radial-gradient(ellipse 160px 38px at 50% 0,
-    color-mix(in srgb, var(--qsc-brass) 7%, transparent), transparent);
+  background: linear-gradient(115deg,#fff1,transparent 30%),var(--qsc-sheet);
+  outline: 1px solid var(--qsc-hairline); border-radius: 6px;
+  box-shadow: inset 0 1px #ffffff14,0 4px 13px color-mix(in srgb,var(--qsc-sheet-shadow) 65%,transparent);
+}
+body [data-content-phase='active'] [data-composer-seat] [data-composer-card]:focus-within {
+  outline-color: color-mix(in srgb,var(--qsc-brass) 68%,var(--qsc-hairline));
 }
 body [data-content-phase='active'] [data-composer-seat] [data-composer-card]::before {
   content: ''; position: absolute; pointer-events: none;
-  inset: -6px 0 auto; width: min(224px, 90%); height: 13px; margin-inline: auto;
+  inset: -6px 0 auto; width: min(162px, 90%); height: 13px; margin-inline: auto;
   background: linear-gradient(90deg, transparent, var(--qsc-brass) 40% 60%, transparent);
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 224 13'%3E%3Cpath d='M0 6h94v1H0zM130 6h94v1h-94zM112 0Q113 5.5 118.5 6.5Q113 7.5 112 13Q111 7.5 105.5 6.5Q111 5.5 112 0Z'/%3E%3Ccircle cx='99.5' cy='6.5' r='1.25'/%3E%3Ccircle cx='124.5' cy='6.5' r='1.25'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
   opacity: .62;
@@ -1424,19 +1506,12 @@ body ::selection { background: var(--qsc-selection); }
 
 body [data-message-bubble] {
   border-radius: var(--dsw-radius-md);
-  /* The bubble now shares the composer card's surface tone, and the host's bubble
-     rule carries only a background — no stroke, no shadow — while the composer
-     card is lifted by --dsw-elevation-soft. Without the same lift the bubble would
-     sit tonally flush with the canvas; borrow the card's own elevation so the two
-     read as one material rather than the bubble going flat. */
-  box-shadow: var(--dsw-elevation-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb,var(--qsc-accent) 18%,transparent);
 }
 
-/* The left workspace tree: session ("task") rows drop one type step from the
-   stock 14/12/10 px scale. The row's stable data attribute avoids compiled
-   CSS-module class names; only the session title, meta and timestamp shrink. */
+/* Give small serif titles and timestamps a little more space than the original tree. */
 [data-row-key^='session:'] > [class*='title'] {
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 19px;
 }
 
@@ -1446,69 +1521,48 @@ body [data-message-bubble] {
 }
 
 [data-row-key^='session:'] [class*='time'] {
-  font-size: 9px;
+  font-size: 10.5px;
   line-height: 15px;
 }
 
-/* The session marker: the round state dot becomes a slim vertical bar
-   in the row's leading cell. The sage green is the resting ink; the two states
-   that mean "look at me" keep their own color so an actionable row never reads
-   as finished — amber for a pending approval / plan review / question, red for
-   an error. The host paints the dot as a ::after circle inside a fixed-size
-   span; both the circle and the stock colors are replaced here. The selectors
-   are structural (state rows always start with the 16px status cell), so
-   compiled CSS-module hashes cannot break them. */
-[data-row-key^='session:'] > span:first-child > span[data-state] {
-  width: 3px !important;
-  height: 14px !important;
-  border-radius: 2px !important;
-  corner-shape: round;
-  background: var(--qsc-accent-strong, #4d9c61) !important;
+/* Keep the native spinner and action states separate from the remote marker. */
+[data-row-key^='workspace:'] { font-weight: 600; }
+[data-row-key^='workspace:'] [class$='_folder'] { color: var(--qsc-accent); }
+[data-row-key^='workspace:'] [class$='_projectText'] { display: flex; flex-flow: row; align-items: center; min-width: 0; gap: 5px; }
+[data-row-key^='workspace:'] [class$='_projectText']::after {
+  content: var(--qsc-remote); flex: none; padding: 0 4px; font: 600 10px/15px var(--dsw-font-family); letter-spacing: .06em;
+  border: 1px solid color-mix(in srgb,var(--qsc-brass) 45%,transparent); color: var(--qsc-brass); border-radius: 3px;
 }
-
-[data-row-key^='session:'] > span:first-child > span[data-state]::after {
-  content: none !important;
+[data-row-key^='session:'] { color: var(--dsw-alias-label-secondary); }
+[data-row-key^='session:'][class$='_selected'], [data-row-key^='session:'][class*='_selected '] {
+  color: var(--dsw-alias-label-primary); box-shadow: inset 2px 0 var(--qsc-brass);
+  background: color-mix(in srgb,var(--qsc-accent) 13%,transparent) !important;
 }
-
-[data-row-key^='session:'] > span:first-child > span[data-state][data-state='warning'] {
-  background: #d6a85a !important;
-}
-
-[data-row-key^='session:'] > span:first-child > span[data-state][data-state='error'] {
-  background: #e06a6a !important;
-}
-
-/* The live-activity spinner keeps its ring but adopts the same green. */
-[data-row-key^='session:'] > span:first-child > svg[data-state='ongoing'] {
-  color: var(--qsc-accent, #6fbd86) !important;
-}
-
-/* dsh-remote paints its per-server badge as an 8px colored circle (the amber
-   dot some hosts get) in the leading cell; flatten it into the same slim green
-   bar so local and SSH rows read alike. */
+[data-row-key^='session:'] [data-state='done']::after { color: var(--qsc-accent); transform: rotate(45deg); border-radius: 1px; }
+[data-row-key^='session:'] [data-state='ongoing'] { color: var(--qsc-accent); }
 [data-row-key^='session:'] [data-dsh-remote-mark] > span[aria-hidden='true'] {
-  width: 3px !important;
-  height: 14px !important;
-  border-radius: 2px !important;
-  box-shadow: none !important;
-  background: var(--qsc-accent-strong, #4d9c61) !important;
+  width: 10px !important; height: 10px !important; border-radius: 0 !important; box-shadow: none !important;
+  background: var(--qsc-brass) !important; clip-path: polygon(14% 0,100% 0,100% 86%,83% 86%,83% 30%,12% 100%,0 88%,70% 17%,14% 17%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-row-key], .qsc-scope-button, .qsc-accent-button, button[class$='_newSession'] { transition: background-color .15s, color .15s, filter .15s, box-shadow .15s; }
+  [data-dsh-remote-mark] > span { transition: transform .17s; }
+  [data-row-key]:hover [data-dsh-remote-mark] > span { transform: translate(1px,-1px); }
 }
 
 /* Both rows use the same gutters. Keep the native toggle outside the brand action. */
 div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) { --qsc-left-inset: 3px; }
 div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] {
-  height: 52px !important; margin: 5px var(--qsc-left-inset) 0 !important; padding: 0 9px !important;
-  --dsw-alias-label-primary-inverted: var(--qsc-night); color: #ffedc5;
-  border: 1px solid #120d0859; border-radius: 7px; outline: 1px solid #eac48b59; outline-offset: -4px;
-  background: repeating-radial-gradient(circle at 7% 134%,transparent 0 12px,#ffd39610 12px 13px),linear-gradient(115deg,var(--qsc-night),var(--qsc-pine));
+  height: 44px !important; margin: 5px var(--qsc-left-inset) 0 !important; padding: 0 3px !important;
+  color: var(--dsw-alias-label-primary);
 }
 div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] > :has(> [class*='_brandIdentity']) { container: retro-badge / inline-size; height: 100%; padding: 0 !important; color: inherit; }
 div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] > :has(> [class*='_brandIdentity']):focus-visible { outline: 2px solid #fff2a8; outline-offset: -5px; }
-html:not([data-windows-titlebar]) div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [data-sidebar-toggle] { color: #ffedc5; }
-div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [class*='_brandIdentity'] { width: 100%; height: auto; gap: 4px; transform: none !important; justify-content: center; }
+html:not([data-windows-titlebar]) div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [data-sidebar-toggle] { color: var(--dsw-alias-label-primary); }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [class*='_brandIdentity'] { width: 100%; height: auto; gap: 6px; transform: none !important; justify-content: flex-start; }
 div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] [class*='_brandIdentity']::before {
-  content: ''; flex: none; width: 32px; aspect-ratio: 1; margin-right: 3px;
-  background: url("data:image/svg+xml,${compassRose}") center / contain no-repeat; transition: transform 320ms ease;
+  content: ''; flex: none; width: 26px; aspect-ratio: 1; margin-right: 3px;
+  background: url("data:image/svg+xml,${compassRose}") center / contain no-repeat; filter: drop-shadow(0 1px 1px #11080044); transition: transform 320ms ease;
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_logoRow'] button:hover [class*='_brandIdentity']::before { transform: rotate(22.5deg); }
@@ -1527,17 +1581,19 @@ div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) 
 }
 
 /* The native button keeps its shortcut, accessible label and focus handling. */
-div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] { margin: 5px var(--qsc-left-inset) 3px !important; flex-wrap: wrap !important; row-gap: 1px !important; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] { margin: 5px var(--qsc-left-inset) 3px !important; flex-wrap: wrap !important; row-gap: 8px !important; }
 div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] > [data-slot='sidebar.session.action'] { display: contents !important; }
 div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] button[class*='_newSession'] {
-  height: 34px; padding: 4px 7px; justify-content: flex-start; border: 0;
-  color: var(--dsw-alias-label-primary); font: 500 14px/20px var(--dsw-font-family);
-  background: transparent !important; box-shadow: none;
+  height: 36px; padding: 4px 9px; justify-content: center; border: 1px solid #be995e99;
+  color: #ffedcc; font: 600 14px/20px var(--qsc-serif); letter-spacing: .08em;
+  background: linear-gradient(115deg,var(--qsc-pine),var(--qsc-night)) !important;
+  box-shadow: inset 0 1px #fff2,0 2px 3px #160c021a;
 }
-div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] button[class*='_newSession']:hover { background: var(--qsc-hairline) !important; }
-div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionContent'] { justify-content: flex-start; gap: 9px; }
-div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionContent'] > svg { color: var(--qsc-brass); }
-div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionShortcut'] { font-size: 11px; color: var(--dsw-alias-label-secondary); }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] button[class*='_newSession']:hover { filter: brightness(1.16); border-color: #d9b579; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] button[class*='_newSession']:active { box-shadow: inset 0 2px 5px #0004; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionContent'] { justify-content: center; gap: 9px; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionContent'] > svg { color: #ffd99a; }
+div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionShortcut'] { font-size: 11px; color: #ffe6b7; }
 @container (max-width: 166px) {
   div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) > [class*='_newSessionRow'] span[class*='_newSessionShortcut'] { display: none; }
 }
@@ -1555,8 +1611,10 @@ div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) 
   color: var(--dsw-alias-label-secondary); background: transparent; cursor: pointer;
 }
 .qsc-scope-button:hover, .qsc-accent-button:hover { background: var(--qsc-hairline); color: var(--dsw-alias-label-primary); }
+.qsc-scope-button { width: auto; padding: 0 4px; gap: 5px; font: 600 11px/1 var(--dsw-font-family); }
+@container retro-switches (max-width: 195px) { .qsc-scope-button span { display: none; } .qsc-scope-button { width: 27px; padding: 0; } }
 .qsc-scope-button[data-active='true'] {
-  color: var(--qsc-brass); box-shadow: inset 0 -2px var(--qsc-brass);
+  color: var(--qsc-brass); background: color-mix(in srgb,var(--qsc-brass) 11%,transparent); border-color: color-mix(in srgb,var(--qsc-brass) 36%,transparent);
 }
 .qsc-scope-button:focus-visible, .qsc-accent-button:focus-visible { outline: 2px solid var(--qsc-brass); outline-offset: -2px; }
 .qsc-light-button[data-mode='glow'] { color: var(--qsc-accent-strong,var(--qsc-brass)); }
@@ -1572,42 +1630,54 @@ div[class*='_root']:has(> div [data-sidebar-toggle]):not([class*='_collapsed']) 
    always takes the remaining space, even with extra pinned providers. */
 body [data-sidebar-right-guide]:has(.qsc-file-key) {
   --qsc-key: color-mix(in srgb, var(--qsc-accent) 15%, var(--qsc-drawer));
-  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: auto 52px minmax(160px, 1fr); grid-auto-rows: 52px;
-  gap: 8px 5px; align-items: stretch; align-content: start; min-height: 0; min-width: 0;
-  padding: 11px; container: retro-tools / inline-size;
-  background: repeating-linear-gradient(0deg,#81744e08 0 1px,transparent 1px 3px),var(--qsc-drawer);
-  box-shadow: inset 1px 0 var(--qsc-hairline);
+  display: grid; grid-template-columns: repeat(var(--qsc-cols, 3), minmax(0, 1fr));
+  grid-template-rows: auto repeat(var(--qsc-rows, 2), 50px) minmax(150px, 1fr);
+  gap: 8px !important; align-items: stretch; align-content: start; min-height: 0; min-width: 0;
+  padding: 12px; container: retro-tools / inline-size; background: var(--qsc-drawer);
 }
 body .qsc-station {
   box-sizing: border-box; grid-area: 1 / 1 / 2 / -1; position: relative; display: flex; align-items: center;
-  gap: 11px; height: 82px; padding: 0 15px; border-radius: 9px; color: #ffedc5;
-  border: 1px solid #120d089c; outline: 1px solid #eac48b73; outline-offset: -5px;
-  background: repeating-radial-gradient(circle at 95% 160%,transparent 0 10px,#ffd39616 10px 11px),
-    linear-gradient(120deg,var(--qsc-night),var(--qsc-pine) 72%,var(--qsc-night));
-  box-shadow: inset 0 2px 7px #0007,0 1px 1px #fff3;
+  overflow: hidden; height: 82px; padding: 0 13px 0 17px; border-radius: 6px; color: #ffedcb;
+  border: 1px solid #26161180; outline: 1px solid #eac48b55; outline-offset: -5px;
+  --plate: ${nightPlate}; --sky: var(--qsc-night); --haze: var(--qsc-pine);
+  background: radial-gradient(ellipse at 85% 100%,var(--haze),transparent 83%),var(--sky);
+  box-shadow: inset 0 2px 6px #0003,0 1px 1px #fff2;
+  isolation: isolate;
 }
-body .qsc-dial {
-  position: relative; width: 52px; height: 52px; flex: none; border-radius: 50%;
-  background: radial-gradient(circle,#f4dfb2 0 51%,transparent 52%),
-    repeating-conic-gradient(#654729 0deg 2deg,transparent 2deg 30deg) center / 100% 100%,#f4dfb2;
-  border: 3px double #94632f; box-sizing: border-box; outline: 1px solid #ffdead;
-  box-shadow: inset 1px 2px 4px #40210185,0 3px 5px #0009;
+body .qsc-station::before {
+  content: ""; pointer-events: none; position: absolute; inset: 0 0 0 auto; width: min(62%,178px); z-index: -1;
+  background: var(--plate) right center / auto 100% no-repeat; mask-image: linear-gradient(90deg,transparent,#000 32%);
 }
-body .qsc-dial i { position: absolute; left: calc(50% - 1px); bottom: 50%; width: 2px; height: 28%; border-radius: 2px; background: #422d20; transform-origin: 50% 100%; }
-body .qsc-dial i + i { height: 39%; background: #aa4526; }
-body .qsc-dial::after { content: ''; position: absolute; inset: calc(50% - 3px); background: #aa6b36; border-radius: 50%; box-shadow: inset 1px 1px #ffdb9a; }
-body .qsc-almanac { display: grid; min-width: 0; gap: 3px; }
-body .qsc-almanac > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-body .qsc-almanac strong { font: 600 18px/1.2 Georgia,var(--dsw-font-family); letter-spacing: .03em; }
-body .qsc-almanac span { font-size: 12px; color: #ecd3a8; }
-body .qsc-station time { margin-left: auto; font: 20px/1 Georgia,serif; font-variant-numeric: tabular-nums; letter-spacing: .06em; }
-@container retro-tools (max-width: 260px) { body .qsc-station time { display: none; } }
-@container retro-tools (max-width: 184px) { body .qsc-dial { width: 35px; height: 35px; } body .qsc-station { height: 60px; padding-inline: 9px; gap: 8px; } }
+html[data-retro-scheme='light'] .qsc-station {
+  --plate: ${dawnPlate}; --sky: #fff9eb; --haze: #f5d595; color: #5c371d;
+  border-color: #c69657; outline-color: #b478324d; box-shadow: inset 0 1px #fff,0 2px 3px #40210014;
+}
+html[data-retro-scheme='mist'] .qsc-station {
+  --plate: ${mistPlate}; --sky: #efeee8; --haze: #bac0c1; color: #26373a;
+  border-color: #808683; outline-color: #53615e55; box-shadow: inset 0 1px #fff,0 2px 3px #302f2814;
+}
+html:not([data-retro-scheme='dark']) .qsc-moon { display: none; }
+body .qsc-almanac { display: grid; gap: 5px; min-width: 0; }
+body .qsc-almanac span { font: 500 12px/16px var(--qsc-serif); letter-spacing: .035em; opacity: .93; white-space: nowrap; }
+body .qsc-station time { font: 32px/1 var(--qsc-serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: .025em; }
+@media (prefers-reduced-motion: no-preference) {
+  body .qsc-station::before { transition: transform .5s ease-out; transform-origin: 75% 50%; }
+  html:not([data-retro-scheme='dark']) .qsc-station:hover::before { transform: scale(1.055); }
+}
+body .qsc-moon { margin-left: auto; width: 86px; flex: none; color: #edc98d; cursor: help; }
+body .qsc-moon svg { display: block; width: 100%; filter: drop-shadow(0 0 8px #ffe5af30); }
+@media (prefers-reduced-motion: no-preference) {
+  body .qsc-moon svg { transition: transform .4s, filter .4s; }
+  body .qsc-moon:hover svg { transform: scale(1.08); filter: drop-shadow(0 0 9px #ffdd925c); }
+}
+@container retro-tools (max-width: 224px) { body .qsc-moon { width: 64px; } body .qsc-station time { font-size: 26px; } }
+@container retro-tools (max-width: 184px) { body .qsc-moon { display: none; } body .qsc-station { height: 68px; padding-inline: 12px; } }
 @media (max-height: 580px) {
-  body .qsc-station { height: 42px; } body .qsc-station .qsc-dial, body .qsc-station .qsc-almanac span { display: none; }
-  body .qsc-station time { display: block; font-size: 15px; } body .qsc-almanac strong { font-size: 15px; }
+  body .qsc-station { height: 44px; } body .qsc-station .qsc-almanac span { display: none; }
+  body .qsc-station time { font-size: 22px; } body .qsc-moon { width: 44px; }
 }
+@container retro-tools (max-width: 224px) { body .qsc-station::before { width: 54%; } }
+@container retro-tools (max-width: 184px) { body .qsc-station::before { opacity: .55; width: 44%; } }
 
 body [data-sidebar-right-guide]:has(.qsc-file-key)::after,
 body [data-sidebar-right-guide]:has(.qsc-file-key) > [class*='_hero'],
@@ -1616,14 +1686,14 @@ body [data-sidebar-right-guide] > [class*='_entryCell']:has(.qsc-file-key) { dis
 body [data-sidebar-right-guide]:has(.qsc-file-key) > :is([class*='_entryCell'],[class*='_moreAnchor']) { width: 100%; min-width: 0; }
 body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button[aria-haspopup='menu']) {
   position: relative; box-sizing: border-box; display: flex; flex-flow: column; justify-content: center; align-items: center;
-  width: 100%; min-width: 0; max-width: 100%; height: 50px; min-height: 0; padding: 4px 2px; gap: 4px;
+  width: 100%; min-width: 0; max-width: 100%; height: 48px; min-height: 0; padding: 4px 2px; gap: 4px;
   color: var(--dsw-alias-label-secondary); background: var(--qsc-keycap);
-  border: 1px solid var(--qsc-hairline); border-radius: 7px;
+  border: 1px solid var(--qsc-hairline); border-radius: 4px;
   box-shadow: var(--qsc-key-depth);
   font: 12px/15px var(--dsw-font-family); cursor: pointer; text-align: center;
   transition: background-color 110ms, box-shadow 110ms;
 }
-body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button):hover { background: var(--qsc-key); }
+body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button):hover { color: var(--qsc-brass); background: var(--qsc-key); border-color: var(--qsc-brass); }
 body [data-sidebar-right-guide]:has(.qsc-file-key) :is(.qsc-file-key, [data-sidebar-right-guide-entry]:active, [class*='_moreAnchor'] button[aria-expanded='true']) {
   color: #ffe8b7; background: linear-gradient(155deg,var(--qsc-pine),var(--qsc-night)); border-color: #956c3b;
   box-shadow: inset 0 1px #ffdf9340,0 2px 0 #815f35,0 3px 4px #12080533;
@@ -1649,12 +1719,12 @@ body:lang(zh) [data-sidebar-right-guide]:has(.qsc-file-key) [data-sidebar-right-
 body:lang(zh) [data-sidebar-right-guide]:has(.qsc-file-key) [class*='_moreAnchor'] [class*='_entryTitle']::after { content: '更多'; font-size: 12px; }
 body [data-sidebar-right-guide]:has(.qsc-file-key) :is([data-sidebar-right-guide-entry], [class*='_moreAnchor'] button[aria-haspopup='menu']):active { translate: 0 2px; box-shadow: inset 0 2px 4px #0003; }
 body .qsc-drawer {
-  grid-area: 3 / 1 / 4 / -1; display: flex; flex-direction: column; min-height: 0; min-width: 0;
-  margin-top: 10px; background: var(--qsc-sheet); border: 1px solid var(--qsc-hairline); border-radius: 7px;
-  box-shadow: 0 -5px 0 -2px var(--qsc-key),0 -5px 0 -1px var(--qsc-hairline),0 2px 5px var(--qsc-sheet-shadow);
+  grid-area: -2 / 1 / -1 / -1; display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  margin-top: 4px; background: var(--qsc-sheet); border: 1px solid var(--qsc-hairline); border-radius: 5px;
+  box-shadow: 0 2px 5px color-mix(in srgb,var(--qsc-sheet-shadow) 45%,transparent);
 }
 body .qsc-drawer-heading, body .qsc-drawer-foot { display: flex; align-items: center; gap: 8px; flex: none; padding: 0 10px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
-body .qsc-drawer-heading { height: 41px; background: color-mix(in srgb,var(--qsc-brass) 10%,transparent); border-radius: 6px 6px 0 0; border-bottom: 1px solid var(--qsc-hairline); }
+body .qsc-drawer-heading { height: 36px; background: color-mix(in srgb,var(--qsc-brass) 6%,transparent); border-radius: 4px 4px 0 0; border-bottom: 1px solid var(--qsc-hairline); }
 body .qsc-drawer-heading::before { content: ''; width: 15px; height: 12px; background: var(--qsc-metal); clip-path: polygon(0 0,40% 0,55% 21%,100% 21%,100% 100%,0 100%); flex: none; }
 body .qsc-drawer-heading strong, body .qsc-drawer-foot span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 body .qsc-drawer-heading strong { font-size: 14px; color: var(--dsw-alias-label-primary); }
@@ -1663,7 +1733,7 @@ body .qsc-drawer-heading button, body .qsc-open-files { display: inline-flex; al
 body .qsc-drawer-heading button { margin-left: auto; }
 body .qsc-drawer-heading button:hover, body .qsc-open-files:hover { background: var(--qsc-key); color: var(--qsc-accent); }
 body .qsc-drawer-tree { display: flex; position: relative; min-height: 0; min-width: 0; overflow: auto; flex: 1 1 auto; margin: 3px 2px; }
-body .qsc-drawer-tree [data-files-navigator] { background: transparent; }
+body .qsc-drawer-tree [data-files-navigator] { width: 100%; border: none; background: transparent; }
 body .qsc-drawer-tree :is(.qsc-empty, .qsc-open-files) { margin: auto; color: var(--dsw-alias-label-secondary); font-size: 13px; }
 body .qsc-drawer-foot { border-top: 1px solid var(--qsc-hairline); height: 35px; white-space: nowrap; }
 body .qsc-drawer-foot svg { flex: none; color: var(--qsc-accent); }
@@ -1749,7 +1819,7 @@ div[class*='_centerCol'] {
 
 body[data-ds-dark-theme] {
   --qsc-edge-line: rgb(0 0 0 / 34%);
-  --qsc-edge-shadow: rgb(0 0 0 / 46%);
+  --qsc-edge-shadow: rgb(0 0 0 / 20%);
 }
 
 body:not([data-ds-dark-theme]) {
@@ -1767,8 +1837,8 @@ div[class*='_root']:has(> div [data-sidebar-toggle])::before {
   transform: translateY(-50%);
   z-index: 39;
   box-sizing: border-box;
-  border: 1px solid #d4b77d69; border-radius: 9px;
-  background: linear-gradient(165deg,var(--qsc-pine),var(--qsc-night) 80%);
+  border: 1px solid #d4b77d69; border-radius: 6px;
+  background: linear-gradient(100deg,#ffffff0c,transparent 34%,#09061733),linear-gradient(180deg,var(--qsc-pine),var(--qsc-night) 70%);
   box-shadow: 0 4px 12px var(--qsc-sheet-shadow);
   pointer-events: none;
 }
@@ -1787,7 +1857,7 @@ div[class*='_root']:has(> div [data-sidebar-toggle])::after {
   z-index: 41;
   box-sizing: border-box;
   padding: 1px;
-  border-radius: 10px;
+  border-radius: 6px;
   background: radial-gradient(110px circle at var(--qsc-rail-x, 50%) var(--qsc-rail-y, 50%),
     var(--qsc-pointer-core, rgb(143 211 164 / 95%)) 0%,
     var(--qsc-pointer-mid, rgb(111 189 134 / 45%)) 38%,
